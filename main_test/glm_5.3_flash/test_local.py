@@ -51,6 +51,23 @@ class Tests(unittest.TestCase):
         with patch.object(e.urllib.request,'urlopen',side_effect=[error,self.raw()]):
             result=e.infer(self.row,self.cfg,'secret',e.Gate())
         self.assertEqual(result['status'],'ok');self.assertEqual(len(result['attempts']),2)
+    def test_400_continues_and_redacts(self):
+        gate=e.Gate()
+        body=json.dumps({'error':{'code':'bad_image','message':'Invalid image secret-token-123'}}).encode()
+        error=urllib.error.HTTPError('url',400,'bad',{},io.BytesIO(body))
+        with patch.object(e.urllib.request,'urlopen',side_effect=[error,self.raw()]):
+            failed=e.infer(self.row,self.cfg,'secret-token-123',gate)
+            success=e.infer(self.row,self.cfg,'secret-token-123',gate)
+        self.assertFalse(gate.stop.is_set())
+        self.assertEqual(failed['error_category'],'sample_request_rejected')
+        self.assertEqual(failed['service_error']['code'],'bad_image')
+        self.assertNotIn('secret-token-123',json.dumps(failed))
+        self.assertEqual(success['status'],'ok')
+
+    def test_non_json_error_body_is_not_saved(self):
+        error=urllib.error.HTTPError('url',400,'bad',{},io.BytesIO(b'<html>private</html>'))
+        self.assertEqual(e.safe_service_error(error,'key'),{})
+
     def test_fatal_stops_batch(self):
         gate=e.Gate()
         with patch.object(e.urllib.request,'urlopen',side_effect=urllib.error.HTTPError('url',401,'secret',{},None)):
@@ -76,5 +93,6 @@ class Tests(unittest.TestCase):
         raw=io.BytesIO(b'{"choices":[{"message":{"content":""},"finish_reason":"length"}]}')
         with patch.object(e.urllib.request,'urlopen',return_value=raw):r=e.infer(self.row,self.cfg,'secret',e.Gate())
         self.assertEqual(r['status'],'error');self.assertEqual(r['finish_reason'],'length')
+        self.assertEqual(r['error_category'],'output_limit_empty')
 
 if __name__=='__main__':unittest.main()

@@ -9,6 +9,7 @@ import mimetypes
 import os
 from pathlib import Path
 import random
+import re
 import threading
 import time
 import urllib.request
@@ -18,6 +19,8 @@ from data import prepare, digest, save
 
 ROOT = Path(__file__).resolve().parent
 LEGACY_PROGRESS_HASHES = ['a3b1fce2412eaf43c1aadf2189f36b4542741512b6ef6647e3fdf5db67ffa106', 'f25a283a549f88d7976ee9522df1ce28674b45f793489ae9e4cd55e36767944a']
+
+LEGACY_PROGRESS_HASHES += ['1feb32d634e7759d2411ab3ead8fef7821032f438d8285e955f1cfb09092345f', '61bf11242a2814a1bfa7b8bcd3aa6e4cea09464bc0390fb4b0fac604469beffb']
 
 class Gate:
     def __init__(self):
@@ -53,6 +56,29 @@ def body_for(row, cfg):
                 {'type':'image_url','image_url':{'url':f'data:{mime};base64,'+base64.b64encode(data).decode()}},
                 {'type':'text','text':row['question']}]}]}
 
+def safe_service_error(exc, key):
+    """Keep only bounded JSON error code/message; never headers or raw bodies."""
+    try:
+        payload=json.loads(exc.read(65536).decode('utf8'))
+        error=payload.get('error', {})
+        if not isinstance(error, dict): return {}
+        result={}
+        for field in ('code','message'):
+            value=error.get(field)
+            if not isinstance(value,(str,int)): continue
+            text=str(value)
+            for secret in (key, json.dumps(key)[1:-1], repr(key)[1:-1]):
+                if secret: text=text.replace(secret,'[REDACTED]')
+            text=re.sub(r'(?i)bearer\s+[^\s,;]+','Bearer [REDACTED]',text)
+            text=re.sub(r'data:[^;]+;base64,[A-Za-z0-9+/=]+','[IMAGE]',text)
+            text=re.sub(r'[A-Za-z0-9_./+=-]{32,}','[REDACTED_TOKEN]',text)
+            result[field]=''.join(c if c.isprintable() else ' ' for c in text)[:1000]
+        return result
+    except Exception:
+        return {}
+    finally:
+        exc.close()
+
 def infer(row, cfg, key, gate):
     record = dict(row, status='error', attempts=[])
     started = time.monotonic()
@@ -71,16 +97,30 @@ def infer(row, cfg, key, gate):
                 choice = raw['choices'][0]; answer = choice['message'].get('content')
                 record['finish_reason'] = choice.get('finish_reason')
                 record['attempts'].append({'attempt':attempt+1,'seconds':time.monotonic()-then,'ok':True})
-                if not isinstance(answer,str) or not answer.strip(): raise ValueError('Empty/non-text answer')
+                if not isinstance(answer,str) or not answer.strip():
+                    record['error_category']='output_limit_empty' if choice.get('finish_reason')=='length' else 'empty_answer'
+                    record['error']='Output limit reached without final answer' if choice.get('finish_reason')=='length' else 'Empty/non-text final answer'
+                    break
+                record.pop('error_category',None)
                 record.update(status='ok',answer=answer)
                 break
             except urllib.error.HTTPError as exc:
-                # Do not persist service error bodies which may echo request credentials.
-                record['attempts'].append({'attempt':attempt+1,'http_status':exc.code,'seconds':time.monotonic()-then})
+                retry_after=exc.headers.get('Retry-After') if exc.headers else None
+                detail=safe_service_error(exc,key)
+                record['attempts'].append({'attempt':attempt+1,'http_status':exc.code,
+                                           'seconds':time.monotonic()-then,'service_error':detail})
+                record['http_status']=exc.code
+                record['service_error']=detail
                 if exc.code not in (429,500,502,503,504):
-                    gate.stop.set()
-                    raise RuntimeError(f'HTTP {exc.code}; batch stopped, check credentials/quota/request') from None
-                delay = retry_delay(exc.headers.get('Retry-After'), attempt)
+                    # A rejected sample (400/413/422 etc.) must not cancel unrelated work.
+                    fatal=exc.code in (401,402,403,404)
+                    record['error_category']='service_configuration' if fatal else 'sample_request_rejected'
+                    record['fatal']=fatal
+                    if fatal: gate.stop.set()
+                    record['error']=f'HTTP {exc.code}; ' + ('batch stopped' if fatal else 'sample failed; batch continues')
+                    break
+                record['error_category']='transient_http'
+                delay = retry_delay(retry_after, attempt)
                 gate.pause(delay)
                 if attempt == cfg['transport_retries']: raise RuntimeError(f'HTTP {exc.code}; retries exhausted') from None
             except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
@@ -145,7 +185,7 @@ def main():
         if mf.exists():
             previous=json.loads(mf.read_text(encoding='utf8'))
             comparable=dict(previous)
-            # Only the verified pre-tqdm runner is compatible; keep original provenance.
+            # Verified earlier runners share identical inference inputs; retain provenance.
             if comparable.get('script_sha256') in LEGACY_PROGRESS_HASHES:
                 comparable['script_sha256']=manifest['script_sha256']
             if comparable != manifest: raise ValueError('Inputs/code changed; use new --run-name')

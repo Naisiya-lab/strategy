@@ -40,3 +40,5 @@ bash score.sh --normalization raw     # outputs/full/metrics
 ```
 
 Scoring requires a saved record for every selected sample; failed records remain in the denominator. All original response files are retained. Offline tests: `python3 -m unittest -v test_local.py`.
+
+HTTP sample errors (including 400, 413, 422) are saved and do not stop the batch. HTTP 401/402/403/404 stop new submissions for authentication, account or endpoint inspection. Only sanitized JSON error code/message fields are retained; raw HTTP error bodies and headers are omitted. Empty length-limited responses have category output_limit_empty, with no automatic output-budget change. Known prior runner manifests are accepted without rewriting their provenance; each session records the current runner hash.
