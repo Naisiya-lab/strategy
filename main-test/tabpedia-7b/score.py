@@ -22,6 +22,12 @@ OFFICIAL = ROOT/'scoring_source'
 
 def write_report(groups, out, coverage=None):
     base_write_report(groups, out, model='TabPedia-7B')
+    if any(g.get('rce_zero_division_guard') for g in groups):
+        path = out / 'METRICS.md'
+        with path.open('a', encoding='utf-8') as f:
+            f.write('\nRCE scoring guard: zero denominators return 0; events are recorded in metrics.json. '
+                    'Official matching and denominator construction are otherwise unchanged. '
+                    'Unparseable outputs are not evidence of correct extraction.\n')
     if coverage:
         path = out / 'METRICS.md'
         text = path.read_text(encoding='utf-8')
@@ -44,8 +50,8 @@ def write(p, value):
     tmp.replace(p)
 
 
-@lru_cache(maxsize=1)
-def functions():
+@lru_cache(maxsize=2)
+def functions(safe_rce=False):
     data = (OFFICIAL/'MMTab_evaluation.ipynb').read_bytes()
     if sha(data.replace(b'\r\n', b'\n')) != NOTEBOOK_HASH:
         raise ValueError('Scoring notebook hash changed')
@@ -56,14 +62,30 @@ def functions():
         for i in (2,10,12):
             nodes.extend(n for n in ast.parse(''.join(nb['cells'][i]['source'])).body
                          if isinstance(n, ast.FunctionDef))
-    ns = {'re':re, 'json':json, 'eval':ast.literal_eval}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), 'frozen_official_functions', 'exec'), ns)
+    if safe_rce:
+        class GuardDivision(ast.NodeTransformer):
+            def visit_BinOp(self, node):
+                self.generic_visit(node)
+                if isinstance(node.op, ast.Div):
+                    return ast.copy_location(ast.Call(func=ast.Name(id='safe_divide', ctx=ast.Load()),
+                        args=[node.left, node.right], keywords=[]), node)
+                return node
+        nodes = [GuardDivision().visit(n) if n.name == 'evaluate_rce_questions' else n for n in nodes]
+    guards = []
+    def safe_divide(numerator, denominator):
+        if denominator == 0:
+            guards.append({'numerator':numerator, 'denominator':denominator})
+            return 0.0
+        return numerator / denominator
+    ns = {'re':re, 'json':json, 'eval':ast.literal_eval,
+          'safe_divide':safe_divide, 'zero_denominator_events':guards}
+    exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), 'frozen_official_functions', 'exec'), ns)
     return ns
 
 
-def official_group(task, benchmark, rows, gold, tables):
+def official_group(task, benchmark, rows, gold, tables, safe_rce=False):
     from sacrebleu.metrics import BLEU
-    ns = dict(functions())
+    ns = dict(functions(safe_rce))
     # Functions share their original globals; use a fresh binding for this call.
     captured, log = {}, []
     def capture(*args, **kw):
@@ -75,7 +97,8 @@ def official_group(task, benchmark, rows, gold, tables):
             if math.isfinite(value): captured[str(args[0]).strip().rstrip(':')] = value
         elif len(args)==2 and hasattr(args[1], 'score'):
             captured['BLEU score'] = float(args[1].score)
-    shared = functions()
+    shared = functions(safe_rce)
+    shared['zero_denominator_events'].clear()
     shared.update(print=capture, BLEU=BLEU, item_id_to_test_item=gold, table_id_to_test_table=tables)
     if task in ('TQA','TFV'):
         name = ('evaluate_text_generation_questions' if benchmark=='FeTaQA' else
@@ -90,7 +113,9 @@ def official_group(task, benchmark, rows, gold, tables):
         ns[name](benchmark, [dict(r) for r in rows])
     except Exception as exc:
         error = type(exc).__name__ + ': ' + str(exc)
-    return {'metrics':captured, 'official_log':log, 'scoring_error':error}
+    return {'metrics':captured, 'official_log':log, 'scoring_error':error,
+            'zero_denominator_events':list(shared['zero_denominator_events']),
+            'rce_zero_division_guard':safe_rce and task.removeprefix('OOD_') == 'RCE'}
 
 
 def teds_one(job):
@@ -105,7 +130,8 @@ def teds_one(job):
             text = answer.replace('\n','')
             if '<body' in text: text = re.findall('<body.*',text)[0]
             elif '<table' in text: text = re.findall('<table.*',text)[0]
-            else: raise ValueError('No HTML table in prediction')
+            else: return sid, {'score':0., 'error':'No HTML table in prediction',
+                              'error_kind':'invalid_prediction'}
             ph, gh = ns['wrap_html_table'](text), ns['wrap_html_table'](gold)
         elif 'Latex' in kind:
             ph, gh = ns['convert_latex_table_to_html'](answer), ns['convert_latex_table_to_html'](gold)
@@ -228,7 +254,7 @@ def main():
             write(out/'teds_per_sample.json',results)
         else:
             if args.normalization == 'v2':
-                report.update(official_group(task,benchmark,normalized,refs,source_tables))
+                report.update(official_group(task,benchmark,normalized,refs,source_tables,safe_rce=True))
             else:
                 report.update(official_group(task,benchmark,items,gold,tables))
         reports.append(report)

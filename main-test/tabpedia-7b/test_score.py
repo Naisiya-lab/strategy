@@ -11,6 +11,28 @@ score=importlib.util.module_from_spec(spec);spec.loader.exec_module(score)
 
 
 class ScoreTest(unittest.TestCase):
+    def test_rce_guard_zero_predictions_and_zero_overlap(self):
+        gold={'a':{'image_id':'im'}}
+        tables={'im':{'table_rows':[['x','y'],['z','w']]}}
+        for answer in ['bounding box [0.1,0.2,0.3,0.4]',
+                       '{"row_id":1,"cell_list":["wrong"]}{"column_id":1,"cell_list":["wrong"]}']:
+            rows=[{'question_id':'a','text':answer}]
+            raw=score.official_group('RCE','RCE',rows,gold,tables)
+            self.assertIn('ZeroDivisionError',raw['scoring_error'])
+            fixed=score.official_group('RCE','RCE',rows,gold,tables,safe_rce=True)
+            self.assertIsNone(fixed['scoring_error'])
+            self.assertEqual(fixed['metrics']['Row-level F1'],0)
+            self.assertEqual(fixed['metrics']['Column-level F1'],0)
+            self.assertTrue(fixed['zero_denominator_events'])
+        rows=[{'question_id':'a','text':'{"row_id":1,"cell_list":["x","y"]}{"column_id":1,"cell_list":["x","z"]}'}]
+        self.assertEqual(score.official_group('RCE','RCE',rows,gold,tables)['metrics'],
+                         score.official_group('RCE','RCE',rows,gold,tables,safe_rce=True)['metrics'])
+
+    def test_no_html_is_invalid_prediction_not_invented_table(self):
+        _, result=score.teds_one(('a',{'original_query_type':'HTML','output':'<table></table>'},'Yes.'))
+        self.assertEqual(result['score'],0)
+        self.assertEqual(result['error_kind'],'invalid_prediction')
+
     def test_full_scope_requires_non_qa_samples(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); run = root/'run'; (run/'samples').mkdir(parents=True)
