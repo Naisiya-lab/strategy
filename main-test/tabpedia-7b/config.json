@@ -1,5 +1,5 @@
 {
-  "protocol": "official-v1",
+  "protocol": "official-mmtab-v2",
   "data_root": "/nc1test1/lwj/data/MMTab_eval",
   "annotation": "MMTab-eval_test_data_49K.json",
   "model_path": "/nc1test1/lwj/strategy/main-test/tabpedia-7b/weights/TabPedia/pretrained.pth",

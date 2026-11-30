@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 class Backend:
     def __init__(self, cfg):
-        if cfg.get('protocol') != 'official-v1':
-            raise ValueError('Use protocol official-v1 and a new output directory')
+        if cfg.get('protocol') != 'official-mmtab-v2':
+            raise ValueError('Use protocol official-mmtab-v2 and a new output directory')
         if cfg.get('max_tokens') != 3000:
             raise ValueError('Official Eval.predict fixes max_new_tokens at 3000')
         import torch
@@ -109,7 +109,7 @@ class Backend:
             answers=[''], width=width, height=height, img_dir=str(image.parent), image=image.name)]
         sample = self.dataset[0]
         batch = self.official.tabpedia_collate_fn([sample])
-        detail = {'official_task': 'Table_VQA', 'protocol': 'official-v1'}
+        detail = {'official_task': 'Table_VQA', 'protocol': 'official-mmtab-v2'}
         original = self.model.generate
         def capture(*a, **kw):
             output = original(*a, **kw)

@@ -7,7 +7,7 @@ from pathlib import Path
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--directory', type=Path,
-                    default=Path(__file__).resolve().parent / 'outputs/official_compare_v2')
+                    default=Path(__file__).resolve().parent / 'outputs/official_compare_v3')
     args = ap.parse_args()
     official = json.loads((args.directory / 'official_trace.json').read_text())
     adapter = json.loads((args.directory / 'adapter_trace.json').read_text())

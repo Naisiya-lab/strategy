@@ -18,43 +18,27 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 
-OFFICIAL_PROTOCOL = 'official-v1'
+OFFICIAL_PROTOCOL = 'official-mmtab-v2'
 
 
 def official_coverage(rows):
     counts = Counter(r['task_type'] for r in rows)
-    return {'protocol': OFFICIAL_PROTOCOL, 'scope': 'TQA only; not full MMTab-eval',
-            'evaluated_tasks': ['TQA'], 'eligible_samples': counts.get('TQA', 0),
-            'annotation_samples': len(rows),
-            'unmapped_tasks': {k: v for k, v in sorted(counts.items()) if k != 'TQA'},
-            'reason': 'No reviewed native mapping to the MMTab output contract. '
-                      'Unmapped tasks are not zero-score predictions.'}
+    return {'protocol': OFFICIAL_PROTOCOL, 'scope': 'All MMTab-eval tasks',
+            'evaluated_tasks': sorted(counts), 'task_counts': dict(sorted(counts.items())),
+            'eligible_samples': len(rows), 'annotation_samples': len(rows),
+            'question_source': 'input (verbatim)', 'generation_branch': 'Table_VQA',
+            'unmapped_tasks': {},
+            'reason': 'Cross-task MMTab evaluation through the official generation pipeline; '
+                      'not reproduction of the original paper benchmark.'}
 
 
 def official_question(row):
-    question = row.get('original_query')
-    if not isinstance(question, str) or not question.strip() or question == 'None':
-        raise ValueError('Missing original_query: ' + row['item_id'])
-    if row['dataset_name'] == 'TabMCQ' or row.get('original_query_type') == 'TABMWP_multi_choice':
-        # Choices are question data, not a custom response-format instruction.
-        # They are absent from original_query; preserve the exact supplied suffix.
-        raw = row['input']
-        if raw.count(question) != 1:
-            raise ValueError('Ambiguous TabMCQ question boundary: ' + row['item_id'])
-        suffix = raw.split(question, 1)[1].strip().split('\n\n', 1)[0]
-        if row.get('original_query_type') == 'TABMWP_multi_choice':
-            suffix = suffix.splitlines()[0]
-        suffix = re.sub(r'^Options:\s*', '', suffix)
-        pattern = r'(?:^|\s)(\([A-Za-z1-9]\))\s' if suffix.startswith('(') else r'(?:^|\s)([A-Za-z1-9]\.)\s'
-        labels = re.findall(pattern, suffix)
-        valid = any(labels == [fmt.format(c) for c in alphabet[:len(labels)]]
-                    for alphabet in ['123456789', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
-                    for fmt in ['{}.', '({})'])
-        if len(labels) < 2 or not valid or 'JSON' in suffix:
-            raise ValueError('Unrecognized multiple-choice options: ' + row['item_id'])
-        question += '\n' + suffix
+    question = row.get('input')
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError('Missing input: ' + row['item_id'])
+    # Upstream appends its own image marker. Refuse ambiguous inputs instead of editing them.
     if '<image>' in question:
-        raise ValueError('original_query already contains an image marker: ' + row['item_id'])
+        raise ValueError('input already contains an image marker: ' + row['item_id'])
     return question
 
 
@@ -93,8 +77,6 @@ def prepare(cfg, mode, per_group):
     if len(ids) != len(set(ids)):
         raise ValueError('Duplicate item_id in annotations')
     official = cfg.get('protocol') == OFFICIAL_PROTOCOL
-    if official:
-        rows = [r for r in rows if r['task_type'] == 'TQA']
     if mode == 'smoke':
         groups = defaultdict(list)
         for row in rows:
@@ -125,14 +107,10 @@ def prepare(cfg, mode, per_group):
         question = official_question(r) if official else r['input']
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Missing question: ' + r['item_id'])
-        if official and '<image>' in question:
-            raise ValueError('original_query already contains an image marker: ' + r['item_id'])
         prepared.append({'id': r['item_id'], 'image_id': iid,
                          'image': str(p), 'image_sha256': hashes[p],
                          'question': question, 'task_type': r['task_type'],
                          'dataset_name': r['dataset_name']})
         if official:
-            prepared[-1].update(official_task='Table_VQA', question_source='original_query')
-            if r['dataset_name'] == 'TabMCQ' or r.get('original_query_type') == 'TABMWP_multi_choice':
-                prepared[-1]['question_source'] = 'original_query + original input options'
+            prepared[-1].update(official_task='Table_VQA', question_source='input')
     return prepared, digest(data)

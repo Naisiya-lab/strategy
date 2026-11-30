@@ -25,9 +25,9 @@ def write_report(groups, out, coverage=None):
     if coverage:
         path = out / 'METRICS.md'
         text = path.read_text(encoding='utf-8')
-        path.write_text('Evaluation scope: official-v1, TQA only. This is NOT a full '
-                        'MMTab-eval result. Other tasks are unassessed, not zero.\n\n' + text,
-                        encoding='utf-8')
+        path.write_text('Evaluation scope: ' + coverage['scope'] + '. Protocol: '
+                        + coverage['protocol'] + '.\n\n' + text, encoding='utf-8')
+
 # Hash the frozen source after CRLF -> LF normalization. Git normalizes text
 # on Windows/Linux; verify content without treating line endings as edits.
 NOTEBOOK_HASH = '81b8a5fc48a11fc06d699833c94715b075e015f92b383558f70d1fe41d659aca'
@@ -137,7 +137,7 @@ def aggregate_teds(items, gold, results):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--run',type=Path,default=ROOT/'outputs/official-full')
+    ap.add_argument('--run',type=Path,default=ROOT/'outputs/official-v2-full')
     ap.add_argument('--data-root',type=Path)
     ap.add_argument('--normalization', choices=('v2', 'raw'), default='v2',
                     help='V2 symmetric representation rules (default), or untouched official scoring')
@@ -165,7 +165,7 @@ def main():
     rows=manifest['rows']; ids=[r['id'] for r in rows]
     if len(ids)!=len(set(ids)): raise ValueError('Duplicate manifest ID')
     is_official = manifest['config'].get('protocol') == OFFICIAL_PROTOCOL
-    expected = {sid for sid, r in gold.items() if r['task_type'] == 'TQA'} if is_official else set(gold)
+    expected = {sid for sid, r in gold.items() if r['task_type'] == 'TQA'} if manifest['config'].get('protocol') == 'official-v1' else set(gold)
     if not set(ids) <= expected:
         raise ValueError('Run contains IDs outside its declared evaluation scope')
     if manifest['mode']=='full' and set(ids)!=expected:

@@ -21,7 +21,7 @@ class ResumeTests(unittest.TestCase):
                              task_type='TQA', dataset_name='WTQ'))
         ev.save(self.root / 'data' / 'ann.json', rows)
         self.cfg = dict(data_root=str(images.parent), annotation='ann.json', seed=42,
-                        gpu_ids=['0', '1'], max_tokens=1024, protocol='official-v1')
+                        gpu_ids=['0', '1'], max_tokens=1024, protocol='official-mmtab-v2')
         ev.save(self.root / 'config.json', self.cfg)
         self.out = self.root / 'outputs' / 'mock-smoke'
 

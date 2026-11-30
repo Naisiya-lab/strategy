@@ -189,7 +189,7 @@ def main():
     args = ap.parse_args()
     if args.per_group < 1:
         ap.error('per-group must be positive')
-    name = args.run_name or (('mock-' if args.mock else 'official-') + args.mode)
+    name = args.run_name or (('mock-' if args.mock else 'official-v2-') + args.mode)
     if Path(name).name != name or name in ('.', '..') or '/' in name or '\\' in name:
         ap.error('Invalid run-name')
     if args.mock and not name.startswith('mock-'):
@@ -203,7 +203,7 @@ def main():
             return
         cfg = json.loads(args.config.read_text(encoding='utf-8'))
         if not args.mock and cfg.get('protocol') != OFFICIAL_PROTOCOL:
-            raise ValueError('Set protocol to official-v1; old runs must remain separate')
+            raise ValueError('Set protocol to official-mmtab-v2; old runs must remain separate')
         if args.gpus:
             cfg['gpu_ids'] = args.gpus.split(',')
         if not cfg['gpu_ids'] or len(set(cfg['gpu_ids'])) != len(cfg['gpu_ids']):

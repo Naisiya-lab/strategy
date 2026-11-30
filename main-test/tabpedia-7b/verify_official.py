@@ -9,7 +9,7 @@ ap.add_argument('mode', choices=['official', 'adapter'])
 args = ap.parse_args()
 cfg = json.loads((root / 'config.json').read_text())
 code = Path(cfg['code_path']).resolve()
-out = root / 'outputs/official_compare_v2'
+out = root / 'outputs/official_compare_v3'
 out.mkdir(parents=True, exist_ok=True)
 os.chdir(code)
 sys.path.insert(0, str(code))

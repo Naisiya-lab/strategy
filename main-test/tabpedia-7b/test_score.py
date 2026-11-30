@@ -11,14 +11,14 @@ score=importlib.util.module_from_spec(spec);spec.loader.exec_module(score)
 
 
 class ScoreTest(unittest.TestCase):
-    def test_native_scope_full_qa_and_unassessed_tasks(self):
+    def test_full_scope_requires_non_qa_samples(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); run = root/'run'; (run/'samples').mkdir(parents=True)
             gold = [dict(item_id='a', task_type='TQA', answer_list=['42'], image_id='im'),
-                    dict(item_id='b', task_type='TSD')]
+                    dict(item_id='b', task_type='TFV', answer_list=['true'], image_id='im')]
             ann = root/'ann.json'; ann.write_text(json.dumps(gold))
             (root/'MMTab-eval_test_tables_23K.json').write_text('[]')
-            mf = dict(config=dict(data_root=str(root), annotation='ann.json', protocol='official-v1'),
+            mf = dict(config=dict(data_root=str(root), annotation='ann.json', protocol=score.OFFICIAL_PROTOCOL),
                       mode='full', annotation_sha256=score.sha(ann.read_bytes()),
                       coverage=score.official_coverage(gold),
                       rows=[dict(id='a', task_type='TQA', dataset_name='WTQ')])
@@ -26,15 +26,20 @@ class ScoreTest(unittest.TestCase):
             (run/'samples'/(score.sha(b'a')+'.json')).write_text(json.dumps(
                 dict(id='a', status='ok', answer='42')))
             with patch.object(sys, 'argv', ['score.py', '--run', str(run)]):
-                score.main()
-                report = (run/'metrics_normalized/METRICS.md').read_text(encoding='utf-8')
-                self.assertIn('NOT a full MMTab-eval', report)
-                metrics = json.loads((run/'metrics_normalized/metrics.json').read_text())
-                self.assertEqual(len(metrics['groups']), 1)
-                self.assertEqual(metrics['provenance']['coverage']['unmapped_tasks'], {'TSD': 1})
-                mf['rows'] = []; path.write_text(json.dumps(mf))
                 with self.assertRaisesRegex(ValueError, 'declared scope'):
                     score.main()
+                mf['rows'].append(dict(id='b', task_type='TFV', dataset_name='TabFact'))
+                path.write_text(json.dumps(mf))
+                with self.assertRaisesRegex(ValueError, 'Incomplete run'):
+                    score.main()
+                (run/'samples'/(score.sha(b'b')+'.json')).write_text(json.dumps(
+                    dict(id='b', status='ok', answer='true')))
+                score.main()
+                report = (run/'metrics_normalized/METRICS.md').read_text(encoding='utf-8')
+                self.assertIn('All MMTab-eval tasks', report)
+                metrics = json.loads((run/'metrics_normalized/metrics.json').read_text())
+                self.assertEqual(len(metrics['groups']), 2)
+                self.assertEqual(metrics['provenance']['coverage']['unmapped_tasks'], {})
 
     def test_teds_format_denominators(self):
         kinds={'a':'HTML','b':'HTML','c':'Markdown','d':'Latex'}
