@@ -21,7 +21,7 @@ OFFICIAL = ROOT/'scoring_source'
 
 
 def write_report(groups, out, coverage=None):
-    base_write_report(groups, out)
+    base_write_report(groups, out, model='TabPedia-7B')
     if coverage:
         path = out / 'METRICS.md'
         text = path.read_text(encoding='utf-8')
