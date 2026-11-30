@@ -12,11 +12,22 @@ from pathlib import Path
 import re
 import sys
 import warnings
-from report import group_order, write_report
+from report import group_order, write_report as base_write_report
+from data import OFFICIAL_PROTOCOL, official_coverage
 import normalization
 
 ROOT = Path(__file__).resolve().parent
 OFFICIAL = ROOT/'scoring_source'
+
+
+def write_report(groups, out, coverage=None):
+    base_write_report(groups, out)
+    if coverage:
+        path = out / 'METRICS.md'
+        text = path.read_text(encoding='utf-8')
+        path.write_text('Evaluation scope: official-v1, TQA only. This is NOT a full '
+                        'MMTab-eval result. Other tasks are unassessed, not zero.\n\n' + text,
+                        encoding='utf-8')
 # Hash the frozen source after CRLF -> LF normalization. Git normalizes text
 # on Windows/Linux; verify content without treating line endings as edits.
 NOTEBOOK_HASH = '81b8a5fc48a11fc06d699833c94715b075e015f92b383558f70d1fe41d659aca'
@@ -126,7 +137,7 @@ def aggregate_teds(items, gold, results):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--run',type=Path,default=ROOT/'outputs/full')
+    ap.add_argument('--run',type=Path,default=ROOT/'outputs/official-full')
     ap.add_argument('--data-root',type=Path)
     ap.add_argument('--normalization', choices=('v2', 'raw'), default='v2',
                     help='V2 symmetric representation rules (default), or untouched official scoring')
@@ -143,7 +154,7 @@ def main():
         if not saved.get('complete'): raise ValueError('Metrics are incomplete; cannot report-only')
         if saved['provenance']['manifest_sha256'] != sha((run/'manifest.json').read_bytes()):
             raise ValueError('Metrics do not belong to this manifest')
-        write_report(saved['groups'],run/metric_dir)
+        write_report(saved['groups'],run/metric_dir,saved['provenance'].get('coverage'))
         print('Saved:',run/metric_dir/'METRICS.md')
         return
     data=args.data_root or Path(manifest['config']['data_root'])
@@ -153,7 +164,14 @@ def main():
     tables={r['image_id']:r for r in read(data/'MMTab-eval_test_tables_23K.json')}
     rows=manifest['rows']; ids=[r['id'] for r in rows]
     if len(ids)!=len(set(ids)): raise ValueError('Duplicate manifest ID')
-    if manifest['mode']=='full' and set(ids)!=set(gold): raise ValueError('Full run does not cover annotations')
+    is_official = manifest['config'].get('protocol') == OFFICIAL_PROTOCOL
+    expected = {sid for sid, r in gold.items() if r['task_type'] == 'TQA'} if is_official else set(gold)
+    if not set(ids) <= expected:
+        raise ValueError('Run contains IDs outside its declared evaluation scope')
+    if manifest['mode']=='full' and set(ids)!=expected:
+        raise ValueError('Full run does not cover all annotations in its declared scope')
+    if is_official and manifest.get('coverage') != official_coverage(list(gold.values())):
+        raise ValueError('Official coverage does not match annotations')
     predictions={}; states={}; groups=defaultdict(list)
     for r in rows:
         sid=r['id']; p=run/'samples'/(sha(sid.encode())+'.json')
@@ -168,6 +186,7 @@ def main():
     provenance={'manifest_sha256':sha((run/'manifest.json').read_bytes()),'sources':source_hashes,
                 'script_sha256':sha(Path(__file__).read_bytes()),
                 'dependencies':{k:version(k) for k in ('sacrebleu','apted','Distance','lxml','tqdm')}}
+    provenance['coverage'] = manifest.get('coverage')
     out=run/metric_dir; out.mkdir(exist_ok=True)
     reports=[]
     audits=[]
@@ -217,7 +236,7 @@ def main():
     write(out/'metrics.json',{'provenance':provenance,'groups':reports,'complete':True})
     if args.normalization == 'v2':
         write(out/'normalization_detail.json', audits)
-    write_report(reports,out)
+    write_report(reports,out,manifest.get('coverage'))
     print('Saved:',out/'METRICS.md',flush=True)
 
 

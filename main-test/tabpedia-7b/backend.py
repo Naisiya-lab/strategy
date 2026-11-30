@@ -4,10 +4,17 @@ import importlib.util
 import os
 from pathlib import Path
 import sys
+import json
+import tempfile
+from types import SimpleNamespace
 
 
 class Backend:
     def __init__(self, cfg):
+        if cfg.get('protocol') != 'official-v1':
+            raise ValueError('Use protocol official-v1 and a new output directory')
+        if cfg.get('max_tokens') != 3000:
+            raise ValueError('Official Eval.predict fixes max_new_tokens at 3000')
         import torch
         from mmengine.config import Config
         from xtuner.registry import BUILDER
@@ -41,53 +48,87 @@ class Backend:
         config.model.tokenizer = config.tokenizer
         self.tokenizer = BUILDER.build(config.tokenizer)
         self.tokenizer.add_tokens(config.special_tokens, special_tokens=False)
+        # The frozen CLIP may be omitted from the fine-tuned checkpoint.
+        # Validate its separate pretrained weights before allowing that omission.
+        from transformers import CLIPVisionModel
+        clip, clip_info = CLIPVisionModel.from_pretrained(
+            cfg['clip_path'], torch_dtype=torch.bfloat16,
+            local_files_only=True, output_loading_info=True)
+        if (clip_info.get('missing_keys') or clip_info.get('mismatched_keys')
+                or clip_info.get('error_msgs')):
+            raise ValueError('Independent CLIP weights incomplete: ' + str(clip_info))
+        allowed_clip_keys = {'low_res_visual_encoder.' + k for k in clip.state_dict()}
+        if not config.model.freeze_low_res_visual_encoder:
+            allowed_clip_keys = set()
+        config.model.low_res_visual_encoder = clip
         self.model = official.TabPediaModel(**config.model)
         state = torch.load(cfg['model_path'], map_location='cpu')
         # Refuse a partially loaded baseline rather than silently scoring random weights.
         result = self.model.model.load_state_dict(state, strict=False)
         print('missing keys:', result.missing_keys, flush=True)
         print('unexpected keys:', result.unexpected_keys, flush=True)
-        if result.missing_keys or result.unexpected_keys:
-            raise ValueError('Checkpoint mismatch: review keys before inference')
+        disallowed = sorted(set(result.missing_keys) - allowed_clip_keys)
+        if disallowed or result.unexpected_keys:
+            raise ValueError('Checkpoint mismatch outside verified frozen CLIP: '
+                             + repr({'missing': disallowed, 'unexpected': result.unexpected_keys}))
+        print('Verified frozen CLIP keys supplied independently:',
+              len(result.missing_keys), flush=True)
         del state
         self.model.eval().cuda()
-        self.processor = object.__new__(official.TabPedia_dataset)
-        self.processor.high_res_size = [config.high_res_image_height, config.high_res_image_width]
-        self.processor.image_transform = None
-        self.processor.global_image_processor = BUILDER.build(config.global_image_processor)
-        self.processor.to_tensor = official.T.Compose([
-            official.T.ToTensor(), official.T.Normalize(official.IMAGENET_DEFAULT_MEAN, official.IMAGENET_DEFAULT_STD)])
-        self.template = config.prompt_template
-        self.context = min(config.max_length, self.model.model.llm.config.max_position_embeddings)
+        self.official = official
+        self.config = config
+        # Keep the validated loader above; use the upstream inference method itself.
+        self.evaluator = object.__new__(official.Eval)
+        self.evaluator.model = self.model
+        self.evaluator.tokenizer = self.tokenizer
+        # The outer worker owns progress/ETA; suppress only the inner one-item bar.
+        official.tqdm = lambda iterable: iterable
+        self.scratch = tempfile.TemporaryDirectory(prefix='tabpedia-official-')
+        self.args = SimpleNamespace(eval_samples=1, all_processes=1, process_id=0,
+            device='cuda', repetition_penalty=cfg['repetition_penalty'],
+            save_path=str(Path(self.scratch.name) / 'prediction.json'))
+        empty = Path(self.scratch.name) / 'input.json'
+        empty.write_text('[]', encoding='utf-8')
+        self.dataset = official.TabPedia_dataset(
+            args=self.args, json_file_path=str(empty), image_folder='',
+            tokenizer=self.tokenizer, image_processor=config.image_processor,
+            high_res_size=[config.high_res_image_height, config.high_res_image_width],
+            global_image_processor=config.global_image_processor,
+            split='test', phase='finetune', prompt_template=config.prompt_template)
 
     def predict(self, row):
         from PIL import Image
-        torch = self.torch
-        marker = '<im_start><C_IMG>' + '<im_patch>' * 256 + '<T_IMG>' + '<im_patch>' * 1200 + '<im_end>'
-        question = row['question']
-        if '<image>' not in question:
-            question = '<image>\n' + question
-        question = question.replace('<image>', marker)
-        prompt = self.template.SYSTEM + self.template.INSTRUCTION.format(input=question)
-        prompt += ''.join(f'<extra_token_{i}>' for i in range(256))
-        ids = self.tokenizer(prompt, return_tensors='pt', truncation=False).input_ids.cuda()
-        count = ids.shape[1]
-        budget = min(self.cfg['max_tokens'], self.context - count)
-        if budget < 1:
-            raise ValueError(f'Input tokens {count} exceed context {self.context}; no input truncation')
+        if row.get('official_task') != 'Table_VQA':
+            raise ValueError('No reviewed official task mapping for this sample')
         with Image.open(row['image']) as im:
-            high, low = self.processor.process_image(im.convert('RGB'))
-        with torch.inference_mode():
-            output = self.model.generate(input_ids=ids, attention_mask=torch.ones_like(ids),
-                high_res_image=high.unsqueeze(0).to(device='cuda', dtype=torch.bfloat16),
-                low_res_image=low.unsqueeze(0).to(device='cuda', dtype=torch.bfloat16),
-                max_new_tokens=budget, do_sample=False, num_beams=1, use_cache=True,
-                repetition_penalty=self.cfg['repetition_penalty'],
-                eos_token_id=self.tokenizer.eos_token_id,
-                pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id)
-        generated = output[0, count:].tolist()
-        answer = self.tokenizer.decode(generated, skip_special_tokens=True)
-        return answer, dict(generated_token_ids=generated, prompt_tokens=count,
-            requested_max_tokens=self.cfg['max_tokens'], effective_max_tokens=budget,
-            finish_reason='length' if len(generated) >= budget and
-            (not generated or generated[-1] != self.tokenizer.eos_token_id) else 'stop')
+            width, height = im.size
+        image = Path(row['image']).resolve()
+        # The upstream dataset requires answers, but they never enter q_input_ids.
+        # Supply an empty placeholder; do not read benchmark reference answers.
+        self.dataset.json_data = [dict(task='Table_VQA', questions=[row['question']],
+            answers=[''], width=width, height=height, img_dir=str(image.parent), image=image.name)]
+        sample = self.dataset[0]
+        batch = self.official.tabpedia_collate_fn([sample])
+        detail = {'official_task': 'Table_VQA', 'protocol': 'official-v1'}
+        original = self.model.generate
+        def capture(*a, **kw):
+            output = original(*a, **kw)
+            count = kw['input_ids'].shape[1]
+            generated = output[0, count:].tolist()
+            budget = kw['generation_config'].max_new_tokens
+            detail.update(generated_token_ids=generated, prompt_tokens=count,
+                input_token_ids=kw['input_ids'][0].tolist(),
+                requested_max_tokens=budget, effective_max_tokens=budget,
+                generation_config=kw['generation_config'].to_dict(),
+                finish_reason='length' if len(generated) >= budget and
+                (not generated or generated[-1] != self.tokenizer.eos_token_id) else 'stop')
+            return output
+        self.model.generate = capture
+        try:
+            self.evaluator.predict(args=self.args, dataloader=[batch])
+        finally:
+            self.model.generate = original
+        results = json.loads(Path(self.args.save_path).read_text(encoding='utf-8'))
+        if len(results) != 1 or results[0]['img_name'] != image.name:
+            raise ValueError('Official prediction/sample mismatch')
+        return results[0]['pred'], detail

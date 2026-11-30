@@ -17,11 +17,11 @@ class ResumeTests(unittest.TestCase):
         rows = []
         for i in range(3):
             (images / f'{i}.png').write_bytes(b'CPU fixture, not a real image')
-            rows.append(dict(item_id=str(i), image_id=str(i), input=f'Question {i}',
+            rows.append(dict(item_id=str(i), image_id=str(i), input=f'Question {i}', original_query=f'Question {i}',
                              task_type='TQA', dataset_name='WTQ'))
         ev.save(self.root / 'data' / 'ann.json', rows)
         self.cfg = dict(data_root=str(images.parent), annotation='ann.json', seed=42,
-                        gpu_ids=['0', '1'], max_tokens=1024)
+                        gpu_ids=['0', '1'], max_tokens=1024, protocol='official-v1')
         ev.save(self.root / 'config.json', self.cfg)
         self.out = self.root / 'outputs' / 'mock-smoke'
 

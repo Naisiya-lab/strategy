@@ -11,7 +11,7 @@ import sys
 import time
 import uuid
 
-from data import ROOT, digest, prepare
+from data import ROOT, digest, prepare, official_coverage, OFFICIAL_PROTOCOL
 
 
 def atomic_text(path, text):
@@ -189,7 +189,7 @@ def main():
     args = ap.parse_args()
     if args.per_group < 1:
         ap.error('per-group must be positive')
-    name = args.run_name or (('mock-' if args.mock else '') + args.mode)
+    name = args.run_name or (('mock-' if args.mock else 'official-') + args.mode)
     if Path(name).name != name or name in ('.', '..') or '/' in name or '\\' in name:
         ap.error('Invalid run-name')
     if args.mock and not name.startswith('mock-'):
@@ -202,11 +202,18 @@ def main():
             print(json.dumps(export_results(out, manifest['rows']), indent=2))
             return
         cfg = json.loads(args.config.read_text(encoding='utf-8'))
+        if not args.mock and cfg.get('protocol') != OFFICIAL_PROTOCOL:
+            raise ValueError('Set protocol to official-v1; old runs must remain separate')
         if args.gpus:
             cfg['gpu_ids'] = args.gpus.split(',')
         if not cfg['gpu_ids'] or len(set(cfg['gpu_ids'])) != len(cfg['gpu_ids']):
             raise ValueError('GPU list must be nonempty and unique')
         rows, ann_hash = prepare(cfg, args.mode, args.per_group)
+        coverage = None
+        if cfg.get('protocol') == OFFICIAL_PROTOCOL:
+            annotation_rows = json.loads((Path(cfg['data_root']) / cfg['annotation']).read_bytes())
+            coverage = official_coverage(annotation_rows)
+            print(json.dumps(coverage, indent=2), flush=True)
         if not rows:
             raise ValueError('No input samples')
         identity = fingerprint(cfg, args.mock)
@@ -218,10 +225,14 @@ def main():
                     'annotation_sha256': ann_hash, 'identity': identity,
                     'script_sha256': digest(Path(__file__).read_bytes()),
                     'data_script_sha256': digest((ROOT / 'data.py').read_bytes())}
+        if coverage is not None:
+            manifest['coverage'] = coverage
         mf = out / 'manifest.json'
         if mf.exists() and json.loads(mf.read_text(encoding='utf-8')) != manifest:
             raise ValueError('Inputs/code/environment changed; use a new --run-name')
         save(mf, manifest)
+        if coverage is not None:
+            save(out / 'coverage.json', coverage)
         pending = pending_rows(out, rows, args.retry_errors)
         print(f'Saved: {len(rows)-len(pending)}; pending: {len(pending)}', flush=True)
         attempted = 0
