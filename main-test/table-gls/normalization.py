@@ -335,7 +335,14 @@ def qa_wire(values):
  # ast.literal_eval reconstructs exactly the same strings; no answer-content change.
  encoded=[]
  for v in values:
-  token=json.dumps(v,ensure_ascii=True).replace(chr(92)+chr(34),r'\u0022').replace("'",r'\u0027').replace('[',r'\u005b').replace(']',r'\u005d')
+  # Encode character-by-character for the official Python literal parser.
+  # JSON surrogate pairs are not combined by ast.literal_eval.
+  pieces=[]
+  for ch in v:
+   if ch in "\"'[]": pieces.append('\\u%04x' % ord(ch))
+   elif ord(ch)>0xffff: pieces.append('\\U%08x' % ord(ch))
+   else: pieces.append(json.dumps(ch,ensure_ascii=True)[1:-1])
+  token='"'+''.join(pieces)+'"'
   assert ast.literal_eval(token)==v
   encoded.append(token)
  return '{"answer": ['+', '.join(encoded)+']}'
