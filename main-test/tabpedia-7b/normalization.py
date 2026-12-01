@@ -11,7 +11,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
-VERSION = 'strategy_v2_20261126_units_v2'
+VERSION = 'strategy_v2_20261126_units_v2_answer_key_case_repair'
 
 
 def same_value(left, right):
@@ -140,7 +140,8 @@ def option_map(question):
 
 def extract(text):
     """Read explicit answer fields; reject competing fields instead of picking the gold one."""
-    found = [o['answer'] for o in objects(text) if 'answer' in o]
+    found = [v for o in objects(text) for k,v in o.items()
+             if isinstance(k,str) and k.casefold() == 'answer']
     if not found:
         if text.strip() and not any(c in text for c in '{}'):
             return [text.strip()], ['plain_answer']

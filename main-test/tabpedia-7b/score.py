@@ -140,6 +140,9 @@ def teds_one(job):
         value = TEDS(n_jobs=1).evaluate(ph,gh)
         if not isinstance(value,(int,float)) or not math.isfinite(value):
             raise ValueError('No finite TEDS result')
+        if not 0 <= value <= 1:
+            return sid, {'score':0., 'raw_score':float(value),
+                         'error':'TEDS outside [0, 1]', 'error_kind':'metric_out_of_range'}
         return sid, {'score':float(value), 'error':None}
     except Exception as exc:
         return sid, {'score':0., 'error':type(exc).__name__+': '+str(exc)}
@@ -174,7 +177,7 @@ def main():
     run=args.run.resolve(); manifest=read(run/'manifest.json')
     if manifest.get('identity', {}).get('backend') == 'mock':
         raise ValueError('Mock outputs are plumbing tests, not model predictions; scoring refused')
-    metric_dir = 'metrics_normalized' if args.normalization == 'v2' else 'metrics'
+    metric_dir = 'metrics_normalized_repaired' if args.normalization == 'v2' else 'metrics'
     if args.report_only:
         saved=read(run/metric_dir/'metrics.json')
         if not saved.get('complete'): raise ValueError('Metrics are incomplete; cannot report-only')

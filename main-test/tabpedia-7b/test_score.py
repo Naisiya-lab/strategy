@@ -11,6 +11,18 @@ score=importlib.util.module_from_spec(spec);spec.loader.exec_module(score)
 
 
 class ScoreTest(unittest.TestCase):
+    def test_answer_key_case_and_conflicts(self):
+        self.assertEqual(score.normalization.extract('{"Answer":"42"}')[0], ['42'])
+        self.assertIsNone(score.normalization.extract('{"answer":"42","Answer":"43"}')[0])
+
+    def test_out_of_range_teds_preserves_raw_value(self):
+        sys.path.insert(0,str(score.OFFICIAL))
+        with patch('metric.TEDS.evaluate',return_value=-0.1):
+            _, r=score.teds_one(('x',{'original_query_type':'HTML','output':'<table></table>'},'<table></table>'))
+        self.assertEqual(r['score'],0)
+        self.assertEqual(r['raw_score'],-0.1)
+        self.assertEqual(r['error_kind'],'metric_out_of_range')
+
     def test_rce_guard_zero_predictions_and_zero_overlap(self):
         gold={'a':{'image_id':'im'}}
         tables={'im':{'table_rows':[['x','y'],['z','w']]}}
@@ -57,9 +69,9 @@ class ScoreTest(unittest.TestCase):
                 (run/'samples'/(score.sha(b'b')+'.json')).write_text(json.dumps(
                     dict(id='b', status='ok', answer='true')))
                 score.main()
-                report = (run/'metrics_normalized/METRICS.md').read_text(encoding='utf-8')
+                report = (run/'metrics_normalized_repaired/METRICS.md').read_text(encoding='utf-8')
                 self.assertIn('All MMTab-eval tasks', report)
-                metrics = json.loads((run/'metrics_normalized/metrics.json').read_text())
+                metrics = json.loads((run/'metrics_normalized_repaired/metrics.json').read_text())
                 self.assertEqual(len(metrics['groups']), 2)
                 self.assertEqual(metrics['provenance']['coverage']['unmapped_tasks'], {})
 
@@ -121,7 +133,7 @@ class ScoreTest(unittest.TestCase):
                 (run/'samples'/(score.sha(b'a')+'.json')).write_text(json.dumps({
                     'id':'a','status':'ok','answer':'{"answer": ["42"]}','finish_reason':'length'}))
                 score.main()
-            result=json.loads((run/'metrics_normalized/metrics.json').read_text())
+            result=json.loads((run/'metrics_normalized_repaired/metrics.json').read_text())
             self.assertTrue(result['complete'])
             self.assertEqual(result['groups'][0]['metrics']['Accuracy'],1.0)
             self.assertEqual(result['groups'][0]['truncated'],1)

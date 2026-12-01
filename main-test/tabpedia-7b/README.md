@@ -103,7 +103,7 @@ HTML/Markdown/LaTeX TEDS. No new model-specific answer conversion is introduced.
 Incomplete runs and mock runs are rejected. Full scoring requires every annotation
 ID, including non-QA tasks. Missing ToTTo test references remain unavailable;
 metric exceptions remain explicit, not silently reported as zero. Output locations:
-`metrics_normalized/` for V2, `metrics/` for raw, containing `METRICS.md`,
+`metrics_normalized_repaired/` for V2 with answer-key case and TEDS range repairs, `metrics/` for raw, containing `METRICS.md`,
 `SUMMARY.tsv` and `metrics.json`.
 
 CPU tests: `python -m unittest discover -p 'test_*.py'` with scoring dependencies.
