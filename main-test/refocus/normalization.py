@@ -335,7 +335,14 @@ def qa_wire(values):
  # ast.literal_eval reconstructs exactly the same strings; no answer-content change.
  encoded=[]
  for v in values:
-  token=json.dumps(v,ensure_ascii=True).replace(chr(92)+chr(34),r'\u0022').replace("'",r'\u0027').replace('[',r'\u005b').replace(']',r'\u005d')
+  # Escape original characters, never replace substrings inside serialized escapes.
+  # A trailing backslash serializes as two backslashes; replacing the second
+  # slash plus closing quote used to consume the string delimiter.
+  protected = set(chr(92) + chr(34) + "'[]{}")
+  token = '"' + ''.join(
+      ('\\u%04x' % ord(ch)) if ch in protected
+      else json.dumps(ch, ensure_ascii=False)[1:-1]
+      for ch in v) + '"'
   assert ast.literal_eval(token)==v
   encoded.append(token)
  return '{"answer": ['+', '.join(encoded)+']}'
