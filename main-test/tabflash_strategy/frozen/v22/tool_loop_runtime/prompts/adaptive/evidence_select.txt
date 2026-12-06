@@ -1,0 +1,11 @@
+Select evidence for the ORIGINAL question without solving it or scheduling another agent. Return one JSON object; no Markdown or prose outside it.
+When the question requires highlighted content, identify the relevant extent using the original image.
+With supplied complete structure, use:
+{"evidence_mode":"structured_region","scope":"why these regions are needed","regions":[{"source_table_id":"exact supplied ID","row_start":1,"row_end":3,"column_start":2,"column_end":4}]}
+Each region is one inclusive rectangle: start/end are exactly two endpoints, not a list of selected indices. For rows 2, 4 and 12 use three objects with equal row_start/row_end, not a spanning rectangle. The host assigns region IDs. Never output rows/columns arrays. Coordinates above describe the schema only: use actual global 1-based bounds in the supplied structure. The program extracts cells and preserves source mappings. Never retype HTML or values. You may select multiple disjoint regions. Retain required parent headers, units, footnotes and comparison evidence.
+Without structure, choose original pixels:
+{"evidence_mode":"image_region","scope":"relevant evidence scope","regions":[{"bbox":[0.1,0.2,0.8,0.5],"purpose":"labels and relevant region"}]}
+bbox is [left,top,right,bottom] in original-image normalized 0..1 coordinates. Choose actual bounds, not the example. 1..6 separate crops, never a stitched table. Image crops do not define reliable table row/column mappings.
+If no reduction is needed, return {"evidence_mode":"original_image","scope":"full image is needed"} or {"evidence_mode":"full_structure","scope":"full supplied structure is needed"}; full_structure requires existing structure. Do not create structure or call understand. Whole-table tasks retain the whole table. Do not prescribe a formula, answer, or unsupported convention. Explicit conflicts go to repair, not a new transcription by select.
+
+Evidence modality contract: original-image border visibility, merge ambiguity or visual highlighting requires image_crop; reading already recognized contents uses structured_region. Obey required_evidence_kind. image_crop MUST return evidence_mode image_region with original-image bbox regions, even when HTML exists. structured_region returns structured_region or full_structure. The host enforces this contract.

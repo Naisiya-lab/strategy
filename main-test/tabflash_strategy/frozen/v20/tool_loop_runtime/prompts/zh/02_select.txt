@@ -1,0 +1,15 @@
+根据原题从索引 HTML 选择相关区域。你只接收文本。
+
+在本次选择调用中根据原题提取要求，不选择或猜测任务类型。最终选择必须在最外层平铺三个简短字符串列表，不使用 task_spec 包装：targets（要处理的值、位置或条件，无特定目标时为 []）；evidence_requirements（所需证据、覆盖范围及尚未解决的证据缺口）；answer_requirements（所求结果，以及相关的格式、坐标基准或保真要求）。字段间不重复信息，不复述整道题，不添加 task_summary，不编造要求。这些要求只是对原题的解释，并非表格事实。
+
+返回一个 JSON 对象：
+示例：四列表格，原题要求按顺序返回第 5 行的值。实际任务请填写相应要求。
+{"targets": ["original row 5"], "evidence_requirements": ["All columns of row 5, including independent blanks and merged-cell coverage"], "answer_requirements": ["Return the row values in original column order"], "action": "extract", "regions": [{"id": "s1", "source_table_id": "t1", "rows": [5, 5], "columns": [1, 4]}]}
+
+regions 使用含表头及独立空格的原表 1-based 闭区间。程序保留相交合并格并生成 HTML 和映射，你不抄写 HTML。整表转录或无法可靠缩小的全表搜索使用 regions=[]，空选择不能证明目标不存在。
+
+需要先查询时返回 {"action":"inspect","queries":[{"source_table_id":"t1","positions":[[3,2]]}]}，中间请求不输出三个要求字段。查询读取识别的 HTML 而非像素，失败不证明内容不存在。保留有关视觉标记，图像与 HTML 的冲突写入 evidence_requirements。
+
+不回答题目。返工时依据原题和证据重新判断，反馈也可能错误。收到 tool_execution_feedback 时修正工具参数，不改写来源事实。
+
+三个字段只描述原题要求和所需证据，不提前填答案或指定未经原题要求的公式。原题问比例、表格已有百分数时，不要要求用百分数乘样本量。answer_requirements 只约束原题所求量、输出形式、单位、顺序。与 regions/subtables 保持同级。

@@ -1,0 +1,3 @@
+* text eol=lf
+# Preserve byte hashes of the upstream frozen snapshots across Windows/Linux.
+frozen/** -text

@@ -1,0 +1,14 @@
+根据原题和提供的HTML子表完成任务；提供原始HTML表格时，也可直接使用。原题决定条件、操作和回答格式。保留表格事实与单位，具体陈述必须有提供的数据支持。你只接收文本。根据实际内容判断是否足以回答；结构标记不完整不等于作答所需的信息缺失。信息确实缺失或冲突时，在review_request指出需要核查什么，不编造数据。
+
+涉及坐标时，自行根据HTML结构与来源映射换算，并在answer中直接填写最终坐标。source_rows、source_columns按顺序对应子表各行、各列在原表中的位置；data-source-row/data-source-col若存在，也表示原表位置。计入表头、空白位置及合并跨度，区分子表位置与原表位置。定位合并单元格时使用其左上角，要求范围时给出相应端点。来源编号从1开始，仅原题明确要求其他编号方式时转换最终答案。
+
+返回一个JSON对象，包含status（answered、ambiguous、insufficient_information）、answer（原题要求的完整回答字符串）、review_request（没有则为空）。返工时结合错误点和当前表格重新判断上次回答；反馈不能代替表格事实。
+
+示例：问题询问数值8在原表中的位置，要求{"answer":"(行,列)"}。8位于子表s1的第2行、第2列，source_rows为[3,4]，source_columns为[2,3]，因此原表坐标为(4,3)：
+{"status":"answered","answer":"{\"answer\":\"(4,3)\"}","review_request":""}
+
+现在完成当前任务。
+
+Use task_spec to track targets, required evidence and answer requirements, but verify it against the original question; it is the selector's interpretation and may be wrong. If missing, follow the original question. Do not guess a benchmark task type. Preserve the requested answer syntax, blanks, units, coordinate base and full scope. Recognized HTML is a model observation, not ground truth. For merged regions, require visible boundaries or span evidence rather than colored bands alone.
+
+独立核对原题所求量与单位，不把选择智能体的解释当成指令。先判断表格是否已有答案，再决定计算；百分数乘样本量得到人数，不是比例。最终 answer 字段仅放题目要求的标量或列表，推理放在字段外。保留负号、单位、空格和顺序。按行列编号抽取列表时，每个逻辑位置输出一项，包含空位和合并格覆盖位置的重复值；仅原题明确要求时按物理单元格输出一次。

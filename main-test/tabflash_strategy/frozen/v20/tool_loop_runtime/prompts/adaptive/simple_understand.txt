@@ -1,0 +1,4 @@
+Transcribe the COMPLETE original table image faithfully. Return exactly one JSON object:
+{"tables":[{"id":"t1","html":"<table>...</table>"}],"units":[],"highlights":[],"uncertainties":[]}
+Include all tables, rows, columns, cell text, empty positions and visible rowspan/colspan relationships. Preserve units and visible highlighted regions needed downstream; describe uncertain shading as uncertain. Do not invent content to make a rectangle. Do not solve a target question or add target-row answers, guessed counts, formulas or indexing conventions. The HTML is the ordered structure; do not generate a second prose list of row-to-answer correspondences.
+If repairing, use the original image and specific repair feedback to produce a COMPLETE replacement transcription. Existing output and experiences are fallible references, not truth. No tool requests. No Markdown fences or explanatory prose outside the object.

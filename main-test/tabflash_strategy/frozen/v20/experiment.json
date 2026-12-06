@@ -1,0 +1,211 @@
+{
+  "stream": true,
+  "report_every_samples": 100,
+  "report_detail_limit": 100,
+  "timeout_seconds": 300,
+  "transport_retries": 4,
+  "max_tokens": {
+    "understand": 8192,
+    "select": 4096,
+    "solve": 4096,
+    "check": 4096,
+    "strategy": 4096
+  },
+  "retry_base_seconds": 5,
+  "retry_max_seconds": 60,
+  "cooldown_failure_threshold": 3,
+  "cooldown_seconds": 30,
+  "cooldown_max_seconds": 120,
+  "outage_timeout_seconds": 900,
+  "request_deadline_seconds": 1200,
+  "loop": {
+    "max_rework_rounds": 1,
+    "extraction": "rectangle_merge_closure",
+    "coordinate_base": 1
+  },
+  "communication": {
+    "version": "adaptive_selection_first_v3",
+    "format_retries": 2
+  },
+  "network": {
+    "proxy_mode": "direct"
+  },
+  "tools": {
+    "execution_retries": 2,
+    "input_retries": 2,
+    "position_batch_size": 64
+  },
+  "context_budget_adaptation": true,
+  "evidence": {
+    "enabled": true
+  },
+  "strategy": {
+    "enabled": false
+  },
+  "agent_limits": {
+    "tool_calls": 5,
+    "image_requests": 5
+  },
+  "concurrency": {
+    "enabled": true,
+    "initial": 10,
+    "maximum": 10,
+    "cooldown_seconds": 30,
+    "recovery_seconds": 60
+  },
+  "execution_architecture": "selection_first",
+  "adaptive": {
+    "max_model_calls": 28,
+    "reserved_check_calls": 3,
+    "max_auxiliary_requests": 6,
+    "max_tool_calls": 16,
+    "max_context_bytes": 100000,
+    "native_tools": true,
+    "max_tool_calls_per_turn": 8,
+    "empty_length_max_tokens": 8192,
+    "evidence_progress_guard": true,
+    "solver_progress_guard": true,
+    "independent_structure_review": false
+  },
+  "context": {
+    "max_text_utf8_bytes": {
+      "understand": 100000,
+      "select": 100000,
+      "solve": 100000,
+      "check": 100000,
+      "strategy": 100000
+    }
+  },
+  "online_strategy": {
+    "enabled": false
+  },
+  "domain_scheduling": false,
+  "strategy_controller": {
+    "enabled": true,
+    "interface_version": 2,
+    "max_decisions": 1,
+    "planned_supplements": true,
+    "simple_workflow": true,
+    "explicit_workflow": true,
+    "routing_mode": "dynamic",
+    "maintain": true,
+    "compact_maintenance": true,
+    "memory": [],
+    "batch_learning": {
+      "enabled": true,
+      "size": 10
+    },
+    "memory_quarantine": [],
+    "memory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "evidence_contract": true,
+    "indexed_structure": true,
+    "durable_memory": true
+  },
+  "models": {
+    "understand": "glm-5.3-flash",
+    "select": "glm-5.3-flash",
+    "solve": "glm-5.3-flash",
+    "check": "glm-5.3-flash",
+    "strategy": "glm-5.3-flash"
+  },
+  "role_apis": {
+    "understand": {
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "key_env": "ZHIPU_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "select": {
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "key_env": "ZHIPU_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "solve": {
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "key_env": "ZHIPU_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "check": {
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "key_env": "ZHIPU_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "strategy": {
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "key_env": "ZHIPU_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    }
+  },
+  "experiment": {
+    "homogeneous": true,
+    "route": "B",
+    "profile": "glm-5.3-flash",
+    "nominal_size_b": null,
+    "model_revision": "",
+    "image_policy": "No client resize or image alteration; provider preprocessing still differs.",
+    "mode": "circle"
+  },
+  "selector_input": "image_and_html",
+  "prompt_overrides": {
+    "understand": "tool_loop_runtime/prompts/01_understand_nocolor.txt",
+    "select": "tool_loop_runtime/prompts/02_select_vision.txt"
+  },
+  "reasoning_effort": {
+    "strategy": "high",
+    "understand": "high",
+    "select": "high",
+    "solve": "high",
+    "check": "high"
+  },
+  "workflow_revision": {
+    "version": "v20",
+    "scope": "Continuous remaining-sample queue, cumulative subset balancing, continue own 2k library; concurrency10 and learning batch10."
+  },
+  "paired_supplement": {
+    "arm": "v20",
+    "initial_library_file": "D:\\PS\\search\\strategy\\ep_strategy\\prepared\\continuous\\v20\\initial_library.json",
+    "initial_library_sha256": "d9b6d559b41bd9f6272206c705b11be546760e73e9b0faac20110a78826f1832",
+    "initial_library_entries": 627,
+    "source": "D:\\PS\\search\\strategy\\ep_strategy\\prepared\\extend2000\\v20\\runs\\extend1k_v20",
+    "source_commit": "batch_0199_commit.json"
+  }
+}
