@@ -37,6 +37,9 @@ def parser():
     p.add_argument('--output-root', default=str(BASE / 'runs'))
     p.add_argument('--v20-port', type=int, default=18720)
     p.add_argument('--v22-port', type=int, default=18722)
+    p.add_argument('--understand-max-tokens', type=int, default=8192)
+    p.add_argument('--audit-data', action='store_true', help='Hash and decode selected images once without loading a model')
+    p.add_argument('--task-balanced', action='store_true', help='Interleave task families before subsets for coverage testing')
     p.add_argument('--check-only', action='store_true', help='Prepare/freeze data and configuration, no CUDA imports')
     p.add_argument('--report', action='store_true', help='Generate framework audit reports without model loading')
     return p
@@ -60,8 +63,12 @@ def validate(args):
 def main():
     args = parser().parse_args()
     arms = validate(args)
-    from experiment import prepare_manifest
+    if args.understand_max_tokens < 1:
+        raise ValueError('Positive understanding budget required')
+    from experiment import prepare_manifest, audit_manifest
     manifest = prepare_manifest(args)
+    if args.audit_data:
+        return audit_manifest(manifest)
     children = []
     try:
         for arm in arms:

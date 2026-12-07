@@ -58,6 +58,21 @@ class Tests(unittest.TestCase):
         self.assertEqual(question, '[Attached image 1]\nquestion\n[Attached image 2]\n\nrepair')
         self.assertEqual(unpack({'messages': [{'role': 'user', 'content': 'text only'}]})[2], [])
 
+    def test_lazy_manifest_and_audit(self):
+        from experiment import audit_manifest
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = self.fixture(root)
+            (root / 'images/img1.png').unlink()
+            args.task_balanced = True
+            manifest = prepare_manifest(args)
+            rows = read(manifest)
+            self.assertEqual(len(rows), 12)
+            self.assertTrue(all('image_sha256' not in row for row in rows))
+            self.assertEqual(sum(bool(row['image_lookup_error']) for row in rows), 1)
+            self.assertEqual(audit_manifest(manifest), 1)
+            self.assertEqual(len(read(manifest.parent / 'data_audit.json')['errors']), 12)
+
     def test_pool_and_http(self):
         with tempfile.TemporaryDirectory() as tmp:
             pool = Pool(['0', '1'], {}, tmp, factory=fake_worker)
@@ -137,6 +152,12 @@ manager=ControllerBatches(root,cfg,rows)
 snapshot=manager.snapshot(0,rows[:10]); assert snapshot['memory']==[]
 assert manager.snapshot(0,rows[:10])==snapshot
 assert manager.commit(snapshot) is None
+from tool_loop_runtime.adaptive_protocol import errors
+from tool_loop_runtime.strategy_guards import memory_risks
+assert errors('adaptive_check_evidence',dict(status='passed',issues=[],checked_facts=['brief actual check with source location']))
+assert not errors('adaptive_check_evidence',dict(status='passed',issues=[],checked_facts=['Candidate 42 matches total 42 in the 2019 column.']))
+assert 'identical_do_and_avoid' in memory_risks({'do':'check evidence','avoid':'Check evidence'})
+assert 'checked_facts' in (root/'prompts_snapshot.json').read_text()
 try: manager.snapshot(1,rows[10:])
 except FileNotFoundError: pass
 else: raise AssertionError('advanced incomplete batch')

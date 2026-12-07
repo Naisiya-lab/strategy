@@ -28,7 +28,7 @@ def prepare_manifest(args):
     root = Path(args.data_root).resolve()
     raw = (root / args.annotation).read_bytes()
     identity = dict(annotation_sha256=digest(raw), data_root=str(root), limit=args.limit, seed=args.seed,
-                    ordering='seeded_subset_round_robin_v1')
+                    ordering='task_round_robin_v2' if args.task_balanced else 'seeded_subset_round_robin_v1')
     folder = Path(args.output_root).resolve() / '_manifests' / args.run
     path = folder / 'evaluation.json'
     if path.exists():
@@ -50,6 +50,18 @@ def prepare_manifest(args):
     for key in sorted(groups):
         rng.shuffle(groups[key])
         queues.append(deque(groups[key]))
+    if args.task_balanced:
+        families = defaultdict(list)
+        for key, q in zip(sorted(groups), queues):
+            families[key[0]].append(q)
+        queues = []
+        for subqueues in families.values():
+            family = deque()
+            while any(subqueues):
+                for q in subqueues:
+                    if q:
+                        family.append(q.popleft())
+            queues.append(family)
     selected = []
     while any(queues) and (not args.limit or len(selected) < args.limit):
         for q in queues:
@@ -67,14 +79,10 @@ def prepare_manifest(args):
         name = Path(str(row['image_id'])).name
         key = Path(name).stem if Path(name).suffix.lower() in extensions else name
         matches = index[key]
-        if len(matches) != 1:
-            raise ValueError(f'{name}: expected one image, found {len(matches)}')
-        image = matches[0]
-        if image not in hashes:
-            hashes[image] = digest(image.read_bytes())
+        image = matches[0] if len(matches) == 1 else root / 'images' / name
         prepared.append(dict(id=row['item_id'], image_id=str(row['image_id']), image=str(image),
-                             image_sha256=hashes[image], question=row['input'],
-                             task_type=row['task_type'], dataset_name=row['dataset_name']))
+                             image_lookup_error=None if len(matches) == 1 else f'{name}: expected one image, found {len(matches)}',
+                             question=row['input'], task_type=row['task_type'], dataset_name=row['dataset_name']))
         if (i + 1) % 1000 == 0:
             print(f'Preparing shared manifest: {i+1}/{len(selected)}', flush=True)
     save(folder / 'identity.json', identity)
@@ -83,9 +91,33 @@ def prepare_manifest(args):
     return path
 
 
+def audit_manifest(manifest):
+    from PIL import Image
+    errors, hashes = [], {}
+    for row in read(manifest):
+        try:
+            if row.get('image_lookup_error'):
+                raise ValueError(row['image_lookup_error'])
+            path = Path(row['image'])
+            if str(path) not in hashes:
+                value = digest(path.read_bytes())
+                with Image.open(path) as image:
+                    image.load()
+                hashes[str(path)] = value
+            if row.get('image_sha256') and row['image_sha256'] != hashes[str(path)]:
+                raise ValueError('Image checksum mismatch')
+        except (OSError, ValueError) as exc:
+            errors.append(dict(id=row['id'], error=str(exc)))
+    target = manifest.parent / 'data_audit.json'
+    save(target, dict(hashes=hashes, errors=errors))
+    print(f'Audit: {len(errors)} sample errors; {target}')
+    return int(bool(errors))
+
+
 def config(args):
     arm = args['arm']
     cfg = read(BASE / 'frozen' / arm / 'experiment.json')
+    cfg['max_tokens']['understand'] = args['understand_max_tokens']
     cfg.pop('paired_supplement', None)
     cfg.pop('reasoning_effort', None)
     cfg.update(stream=False, timeout_seconds=7200, request_deadline_seconds=7200)

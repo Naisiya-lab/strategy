@@ -99,7 +99,7 @@ def prepare(cfg, name=DEFAULT_RUN, source=DEFAULT_SOURCE, limit=18):
         transport.require(len(records) >= limit, "Source has fewer samples than --limit")
         # References/solutions are excluded. Labels remain orchestration metadata,
         # and pipeline.run_sample projects them out before any role request.
-        fields = ("id", "question", "image", "image_sha256", "task_type", "dataset_name", "image_id")
+        fields = ("id", "question", "image", "image_sha256", "image_lookup_error", "task_type", "dataset_name", "image_id")
         rows = [{k: item[k] for k in fields if k in item} for item in records[:limit]]
         transport.require(len({row["id"] for row in rows}) == limit, "Duplicate sample IDs")
         for row in rows:
@@ -281,9 +281,9 @@ def audit_data(source, limit):
     return {'checked': len(rows), 'errors': failures, 'time': transport.stamp()}
 
 
-def run(cfg, name=DEFAULT_RUN, source=DEFAULT_SOURCE, limit=18, max_samples=0, retry_errors=False, initialize=None):
+def run(cfg, name=DEFAULT_RUN, source=DEFAULT_SOURCE, limit=18, max_samples=0, retry_errors=False, initialize=None, prepared=None):
     transport.require(type(max_samples) is int and max_samples >= 0, "--max-samples must be nonnegative")
-    root, rows, prompts = prepare(cfg, name, source, limit)
+    root, rows, prompts = prepared if prepared is not None else prepare(cfg, name, source, limit)
     lock = acquire_lock(root)
     code, session, progress = 0, None, None
     try:
@@ -334,7 +334,15 @@ def run(cfg, name=DEFAULT_RUN, source=DEFAULT_SOURCE, limit=18, max_samples=0, r
             result, error, failure = None, None, None
             try:
                 try:
+                    if row.get('image_lookup_error'):
+                        raise ValueError(row['image_lookup_error'])
                     validate_sample_image(row)
+                    actual = transport.digest(Path(row['image']).read_bytes())
+                    identity = folder / 'source_image_sha256.json'
+                    if row.get('image_sha256', actual) != actual or (identity.exists() and transport.read_json(identity) != actual):
+                        raise ValueError('Sample image changed')
+                    transport.save_json(identity, actual)
+                    row = dict(row, image_sha256=actual)
                 except (OSError, ValueError) as exc:
                     result, error = image_error_result(row, folder, exc)
                     transport.log(root/'run.log', row['id']+' INPUT IMAGE ERROR '+str(exc))

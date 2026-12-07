@@ -10,6 +10,8 @@ def memory_risks(entry):
     avoid = entry.get('avoid', '').lower()
     text = do + ' ' + avoid
     risks = []
+    if do.strip() and do.split() == avoid.split():
+        risks.append('identical_do_and_avoid')
     if re.search(r'\brepeat\b.{0,90}\b(?:merged|value)\b.{0,80}\b(?:across|spanned|positions)\b', do):
         risks.append('prescribes_unverified_merged_value_repetition')
     if re.search(r'\b(?:emit|output)\b.{0,80}\b(?:single element|single-element)\b', do) and 'merged' in (entry.get('condition','').lower() + do):

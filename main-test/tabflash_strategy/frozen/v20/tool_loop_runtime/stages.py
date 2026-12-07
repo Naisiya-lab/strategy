@@ -42,12 +42,17 @@ def output_budget_request(body, cfg, role, client, previous=None):
     return dict(body, **{field: target})
 
 
-def payload(role, row, context, cfg, prompt, attach_image=None):
+def payload(role, row, context, cfg, prompt, attach_image=None, interface=None):
     image_attached = transport.uses_image(cfg, role) if attach_image is None else attach_image
     context=attachment_context(role,context,image_attached)
     attachments = context.get('_image_attachments', [])
     visible = {k: v for k, v in context.items() if not k.startswith('_')}
     visible['evidence_manifest'] = dict(visible.get('evidence_manifest', {}), additional_images=[{'evidence_ref': a['evidence_ref'], 'attached': image_attached} for a in attachments])
+    if role == 'strategy':
+        visible['current_role_output'] = ('Return reusable updates only; an empty list is valid.' if interface == 'adaptive_strategy_memory' else
+                                          'Plan the workflow for the quoted task. Select optional roles and justify the plan. Leave answering to solve.')
+    elif role == 'solve':
+        visible['current_role_output'] = 'Place the requested task payload directly in the role answer field once. Preserve all requested targets and fields.'
     content = json.dumps(visible, ensure_ascii=False)
     if image_attached:
         image = Path(row["image"])
@@ -165,7 +170,7 @@ def invoke(role, stage, row, context, cfg, prompt, client, sample_dir, log_path,
     base_prompt = prompt
     # The persistent per-sample ledger remembers an observed output shortage.
     # Pass the adjusted body through fit_request so context accounting includes it.
-    original_payload = lambda p: output_budget_request(payload(role,row,context,cfg,p,attach_image), cfg, role, client)
+    original_payload = lambda p: output_budget_request(payload(role,row,context,cfg,p,attach_image,interface), cfg, role, client)
     body, prompt, manifest = fit_request(original_payload,
                                         prompt, strategies, strategy_report, limit, token_budget=token_budget)
     strategy_report = manifest['strategy']

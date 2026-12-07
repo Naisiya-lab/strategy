@@ -34,7 +34,8 @@ def main(args):
             lock.unlink(missing_ok=True)
         print(f'{arm} audit report: {root / "review.html"}', flush=True)
         return 0
-    root, _, _ = runner.prepare(cfg, args['run'], source, count)
+    prepared = runner.prepare(cfg, args['run'], source, count)
+    root = prepared[0]
     print(f'{arm}: {count} samples; results={root}; empty initial memory; batch learning=10', flush=True)
     if args['check_only']:
         return 0
@@ -51,7 +52,7 @@ def main(args):
         server = serve(pool, args[arm + '_port'])
         # Exactly one runner, regardless of the GPU count. It retains original
         # per-stage recovery and deterministic batch commits from the frozen arm.
-        return runner.run(cfg, args['run'], source, count)
+        return runner.run(cfg, args['run'], source, count, prepared=prepared)
     finally:
         if pool:
             pool.close()

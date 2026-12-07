@@ -15,6 +15,8 @@ def errors(interface, value):
         checks = value.get('checked_facts')
         if not isinstance(checks, list) or not 1 <= len(checks) <= 6 or any(not isinstance(c, str) or not c.strip() for c in checks):
             return ['checked_facts requires 1..6 short strings describing checks actually performed, or the concrete inability to verify; do not invent checks']
+        if any('brief actual check with source location' in c.casefold() for c in checks):
+            return ['Replace the copied placeholder with an actual comparison or a specific unresolved gap']
         return errors('adaptive_check', value)
     if role == 'select_explicit':
         return errors('adaptive_select', value)
