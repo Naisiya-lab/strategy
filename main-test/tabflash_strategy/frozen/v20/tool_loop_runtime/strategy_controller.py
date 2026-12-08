@@ -183,6 +183,9 @@ class StrategyTask(AdaptiveTask):
             from .strategy_interface import plan_interface
             self.prompts['strategy'] += '\n' + plan_interface()
 
+        if cfg.get('tabflash_plan_format'):
+            self.prompts.update({k: prompts[k] for k in ('strategy','check')})
+
     def select(self, need, key):
         if self.options.get('explicit_workflow'):
             from .explicit_workflow import select

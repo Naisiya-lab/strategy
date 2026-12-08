@@ -147,7 +147,7 @@ import json,sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 from tool_loop_runtime.controller_batches import ControllerBatches
-root=Path(sys.argv[2]); rows=json.loads((root/'selected.json').read_text()); cfg=json.loads((root/'config.json').read_text())['config']
+root=Path(sys.argv[2]); rows=json.loads((root/'selected.json').read_text()); cfg=json.loads((root/'config.json').read_text(encoding='utf8'))['config']
 manager=ControllerBatches(root,cfg,rows)
 snapshot=manager.snapshot(0,rows[:10]); assert snapshot['memory']==[]
 assert manager.snapshot(0,rows[:10])==snapshot
@@ -157,7 +157,45 @@ from tool_loop_runtime.strategy_guards import memory_risks
 assert errors('adaptive_check_evidence',dict(status='passed',issues=[],checked_facts=['brief actual check with source location']))
 assert not errors('adaptive_check_evidence',dict(status='passed',issues=[],checked_facts=['Candidate 42 matches total 42 in the 2019 column.']))
 assert 'identical_do_and_avoid' in memory_risks({'do':'check evidence','avoid':'Check evidence'})
-assert 'checked_facts' in (root/'prompts_snapshot.json').read_text()
+from tool_loop_runtime.tabflash_formats import decode
+from tool_loop_runtime.protocol import decode_with_audit, ProtocolError
+def unpack(text, role='strategy_evidence', previous=None):
+    return decode(text, 'adaptive_'+role, 'tagged', decode_with_audit,previous)[0]
+p=json.loads((root/'prompts_snapshot.json').read_text(encoding='utf8'))
+assert 'one item per requested target' in p['check'] and 'ROUTE:' in p['strategy']
+from unittest.mock import patch
+from tool_loop_runtime.strategy_controller import StrategyTask
+from tool_loop_runtime.adaptive_pipeline import AdaptiveTask
+rr=dict(rows[0],image_sha256='test',task_type='OOD_TSD')
+t=StrategyTask(rr,root/'prompt_probe',cfg,p,None,root/'probe.log')
+for role in ('select','solve','check','strategy','understand'):
+    with patch('tool_loop_runtime.adaptive_pipeline.invoke',side_effect=RuntimeError('wire-stop')) as wire:
+        try: AdaptiveTask.call(t,role,'probe_'+role,{})
+        except RuntimeError as e: assert str(e)=='wire-stop'
+        sent=wire.call_args.args[5]
+        assert sent == p[role]+(('\\n'+cfg['task_role_prompts']['TSD'][role]) if role in ('select','solve','check') else '')
+assert 'task_type' not in t.row and 'dataset_name' not in t.row
+assert ('Use th for clear headers' in p['understand']) == (cfg['workflow_revision']['version']=='v22')
+
+assert len(cfg['task_role_prompts'])==9 and all(set(x)=={'select','solve','check'} for x in cfg['task_role_prompts'].values())
+assert unpack('ROUTE: none\\nREASON: Image is sufficient')['roles']==['solve','check']
+assert unpack('REASON: inspect border',previous='ROUTE: select\\nSELECT: inspect boundary\\nKIND: image_crop')['roles']==['select','solve','check']
+assert unpack(json.dumps(dict(optional_roles=[],reason='clear',tasks={})))['roles']==['solve','check']
+for bad in ('REASON: sufficient','ROUTE: none\\nROUTE: select','42','ROUTE: select\\nSELECT: inspect header\\nKIND: structured_region\\nREASON: compare'):
+    try: unpack(bad)
+    except ProtocolError: pass
+    else: raise AssertionError(bad)
+item=dict(target='total',candidate='42',observed='42',location='last row',judgment='match')
+def review(status,issues):
+    return unpack(json.dumps(dict(items=[item],status=status,issues=issues)), 'check_evidence')
+assert review('passed',[])['items']==[item]
+item.update(judgment='mismatch',observed='24')
+try: review('passed',[])
+except ProtocolError: pass
+else: raise AssertionError('contradictory pass')
+issue=dict(observation='total differs',certainty='confirmed',repair='answer',source_stage='solve',evidence_refs=['candidate-1'])
+assert review('needs_revision',[issue])['issues']==[issue]
+assert unpack(json.dumps(dict(action='read_evidence',arguments={})), 'check_evidence')['action']=='read_evidence'
 try: manager.snapshot(1,rows[10:])
 except FileNotFoundError: pass
 else: raise AssertionError('advanced incomplete batch')

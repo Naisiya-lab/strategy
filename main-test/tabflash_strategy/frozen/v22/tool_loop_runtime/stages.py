@@ -114,7 +114,7 @@ def payload(role, row, context, cfg, prompt, attach_image=None, interface=None):
     return body
 
 
-def _format_request(body, role, prompt, previous_text, errors, original_task=None):
+def _format_request(body, role, prompt, previous_text, errors, original_task=None, plan_mode=None):
     if not previous_text.strip():
         # Nothing exists to repair. Reuse the grounded request within the same
         # retry allowance; fit_request still checks context/image budgets.
@@ -139,6 +139,9 @@ def _format_request(body, role, prompt, previous_text, errors, original_task=Non
     repair = {"previous_output": previous_text, "interface_errors": errors,
               "required_interface": fields[role],
               "instruction": "Correct only the JSON representation and required interface fields. Preserve the existing table text, numbers, region decisions and answer. Do not invent missing content."}
+    if plan_mode and role in ('adaptive_strategy_evidence','adaptive_check_evidence'):
+        repair['required_interface'] = 'Use the system format above.'
+        repair['instruction'] = 'Return the complete corrected response. Keep unambiguous decisions unchanged; correct only the reported errors.'
     if role in ("select", "select_direct", "adaptive_select") and original_task is not None:
         repair["task"] = original_task
         repair["instruction"] += " Derive missing requirements only from this original task; do not invent table observations or a calculation plan."
@@ -239,7 +242,7 @@ def invoke(role, stage, row, context, cfg, prompt, client, sample_dir, log_path,
                 request, prompt, actual_manifest = fit_request(
                     lambda p: _format_request(output_budget_request(body, cfg, role, client, previous), interface, p,
                         (response_text(previous['raw_response']['choices'][0]['message']) if interface.startswith('adaptive_') else previous['raw_response']['choices'][0]['message'].get('content') or ''),
-                        previous['protocol']['errors'], context.get('task')), base_prompt, active_strategies, strategy_report,
+                        previous['protocol']['errors'], context.get('task'), cfg.get('tabflash_plan_format')), base_prompt, active_strategies, strategy_report,
                     limit, token_budget=token_budget)
                 strategy_report = actual_manifest['strategy']
                 active_strategies = [item for item in active_strategies if item['version'] in strategy_report['injected']]
@@ -305,7 +308,16 @@ def invoke(role, stage, row, context, cfg, prompt, client, sample_dir, log_path,
             choice = record["raw_response"]["choices"][0]
             # A length-truncated response is accepted when its interface can be
             # read. Preserve finish_reason; do not equate truncation with failure.
-            output, representation_repairs = decode_with_audit(response_text(choice["message"]) if interface.startswith("adaptive_") else choice["message"].get("content"), interface)
+            text = response_text(choice["message"]) if interface.startswith("adaptive_") else choice["message"].get("content")
+            if cfg.get('tabflash_plan_format'):
+                from .tabflash_formats import decode
+                prior_text = None
+                if interface == 'adaptive_strategy_evidence' and record.get('parent_attempt_id'):
+                    prior_path = sample_dir / 'attempts' / (stage + '_' + record['parent_attempt_id'] + '.json')
+                    prior_text = response_text(transport.read_json(prior_path)['raw_response']['choices'][0]['message'])
+                output, representation_repairs = decode(text, interface, cfg['tabflash_plan_format'], decode_with_audit, prior_text)
+            else:
+                output, representation_repairs = decode_with_audit(text, interface)
         except ProtocolError as exc:
             record["protocol"]["errors"] = exc.errors
             exhausted = record["protocol"]["format_retry_index"] >= max_repairs

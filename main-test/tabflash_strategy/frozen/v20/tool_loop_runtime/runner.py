@@ -31,6 +31,9 @@ def prompt_map(cfg=None):
         if cfg['strategy_controller'].get('evidence_contract'):
             from .strategy_interface import plan_interface
             result['strategy'] += '\n' + plan_interface()
+        if cfg.get('tabflash_plan_format'):
+            from .tabflash_formats import PLAN, JSON_PLAN, CHECK
+            result.update(strategy=PLAN if cfg['tabflash_plan_format']=='tagged' else JSON_PLAN, check=CHECK)
         return result
     if (cfg or {}).get('execution_architecture') in ('selection_first', 'solver_first'):
         folder = Path(__file__).parent / 'prompts' / 'adaptive'

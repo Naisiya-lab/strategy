@@ -118,6 +118,8 @@ def config(args):
     arm = args['arm']
     cfg = read(BASE / 'frozen' / arm / 'experiment.json')
     cfg['max_tokens']['understand'] = args['understand_max_tokens']
+    cfg['task_role_prompts'] = read(BASE / 'v24_task_prompts.json')
+    cfg['tabflash_plan_format'] = args.get('plan_format', 'tagged')
     cfg.pop('paired_supplement', None)
     cfg.pop('reasoning_effort', None)
     cfg.update(stream=False, timeout_seconds=7200, request_deadline_seconds=7200)

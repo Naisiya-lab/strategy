@@ -95,3 +95,15 @@ CPU 测试：`python -m unittest -v test_local`。不会加载 torch、修改 Py
 ## TabFlash 协议修订后的复测
 
 旧运行目录保留给旧版代码。新 run 名，沿用 seed 42 和原顺序，先执行 `python launch.py --version v20 --limit 48 --run smoke48_r2`。理解默认 8192；同顺序长输出对照追加 `--understand-max-tokens 12288` 并换 run 名。v20/v22 求解分别维持 4096/8192。上下文容不下输入与生成预算时会报错。跨任务覆盖测试另用 `--task-balanced`，不保证所有 TR 格式或双图路径。手动全量解码和哈希审计使用 `python launch.py --audit-data --limit 0 --run full_audit`，新清单没有外部参考哈希，此命令生成审计记录。报告仍用 --report。
+
+### TabFlash 双版本任务提示实验
+
+新运行使用 v24 的 9 组任务提示。select、solve、check 各接收当前任务的一条提示，OOD 使用同族任务。策略默认输出带标签的短文本，程序保留模型明确给出的路由、证据类型、条件分支和经验引用，也兼容原 JSON。核查按目标记录候选值、观察值、位置和判断。格式通过不保证事实正确或目标覆盖完整。
+
+在同一清单上比较两版（默认 0,1 跑 v20，2,3 跑 v22）：
+
+```bash
+python launch.py --version both --run smoke48_r3 --limit 48
+```
+
+可用 `--v20-gpus 0 --v22-gpus 2,3` 改分配。仅比较策略输出格式时，用新的 run 名追加 `--plan-format json`。默认组和 JSON 组都使用任务提示及逐目标核查。保留旧 run，报告仍手动生成。

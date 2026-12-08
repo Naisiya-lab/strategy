@@ -72,6 +72,7 @@ class CountedClient:
 class AdaptiveTask:
     def __init__(self, row, folder, cfg, prompts, client, log_path):
         self.row = {key: row[key] for key in ('id', 'question', 'image', 'image_sha256')}
+        self.task_prompt_key = str(row.get('task_type','')).removeprefix('OOD_')
         self.folder, self.cfg, self.prompts = Path(folder), cfg, prompts
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path, self.log_path = self.folder / 'adaptive_state.json', log_path
@@ -182,7 +183,11 @@ class AdaptiveTask:
                 selected_image_regions=[{'evidence_ref': a['evidence_ref'], 'image_number': i+2,
                     'normalized_bbox': a['normalized_bbox'], 'purpose': a.get('purpose', 'Relevant evidence'),
                     'coordinate_space': 'original_image_normalized_not_table_rows'} for i,a in enumerate(attachments)])
-        output = invoke(role, stage, self.row, context, self.cfg, self.prompts[role], self.client,
+        prompt = self.prompts[role]
+        hint = self.cfg.get('task_role_prompts', {}).get(self.task_prompt_key, {}).get(role)
+        if hint:
+            prompt += '\n' + hint
+        output = invoke(role, stage, self.row, context, self.cfg, prompt, self.client,
                         self.folder, self.log_path, interface=context.get('_strategy_interface', 'adaptive_' + role), attach_image=True)
         self.expose_context(role, context)
         self.state['artifacts'][role] = stage + '.json'
