@@ -93,6 +93,14 @@ def review(value):
 
 def decode(text, interface, mode, legacy, previous_text=None):
     try:
+        if interface == 'adaptive_strategy_evidence' and mode == 'json_examples':
+            clean = (text or '').strip()
+            fence = re.fullmatch(r'```(?:json|text)?\s*\n(.*?)\s*```', clean, re.I|re.S)
+            if fence:
+                clean = fence[1].strip()
+            if not isinstance(DECODER.decode(clean), dict):
+                raise ValueError('One JSON plan object required.')
+            return legacy(clean, interface)
         if interface == 'adaptive_strategy_evidence' and mode == 'tagged' and isinstance(text,str) and not text.lstrip().startswith(('{','`')):
             try:
                 return _pack(tagged(text), interface, legacy, 'extract_labeled_plan')

@@ -33,7 +33,9 @@ def prompt_map(cfg=None):
             result['strategy'] += '\n' + plan_interface()
         if cfg.get('tabflash_plan_format'):
             from .tabflash_formats import PLAN, JSON_PLAN, CHECK
-            result.update(strategy=PLAN if cfg['tabflash_plan_format']=='tagged' else JSON_PLAN, check=CHECK)
+            mode = cfg['tabflash_plan_format']
+            result.update(strategy=(folder / 'tabflash_strategy_json_examples.txt').read_text(encoding='utf8')
+                          if mode == 'json_examples' else PLAN if mode == 'tagged' else JSON_PLAN, check=CHECK)
         return result
     if (cfg or {}).get('execution_architecture') in ('selection_first', 'solver_first'):
         folder = Path(__file__).parent / 'prompts' / 'adaptive'

@@ -29,7 +29,7 @@ def parser():
     p.add_argument('--gpus', type=gpu_list, help='GPU list for a single --version')
     p.add_argument('--run', default='smoke20', help='Immutable experiment name; same name resumes')
     p.add_argument('--limit', type=int, default=20, help='Samples; 0 means all')
-    p.add_argument('--plan-format', choices=('tagged','json'), default='tagged')
+    p.add_argument('--plan-format', choices=('json_examples','tagged','json'), default='json_examples')
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--data-root', default='/nc1test1/lwj/data/MMTab_eval')
     p.add_argument('--annotation', default='MMTab-eval_test_data_49K.json')

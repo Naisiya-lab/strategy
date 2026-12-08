@@ -162,7 +162,16 @@ from tool_loop_runtime.protocol import decode_with_audit, ProtocolError
 def unpack(text, role='strategy_evidence', previous=None):
     return decode(text, 'adaptive_'+role, 'tagged', decode_with_audit,previous)[0]
 p=json.loads((root/'prompts_snapshot.json').read_text(encoding='utf8'))
-assert 'one item per requested target' in p['check'] and 'ROUTE:' in p['strategy']
+assert 'one item per requested target' in p['check']
+assert cfg['tabflash_plan_format']=='json_examples'
+sys.path.insert(0,str(Path(sys.argv[1]).parents[1]/'routing_study'))
+from run import prompt as study_prompt, EXAMPLES, example
+assert p['strategy']==study_prompt('json_examples')
+from tool_loop_runtime.stages import _format_request
+base={'messages':[dict(role='system',content=p['strategy']),dict(role='user',content='original task with image')]}
+retry=_format_request(base,'adaptive_strategy_evidence',p['strategy'],'bad output',['bad plan'],plan_mode='json_examples')
+assert retry['messages'][:2]==base['messages']
+assert json.loads(retry['messages'][-1]['content'])==dict(instruction='Return the complete strategy plan in the assigned format. The original task is for solve. Preserve any valid decisions.',previous_output='bad output',interface_error='bad plan')
 from unittest.mock import patch
 from tool_loop_runtime.strategy_controller import StrategyTask
 from tool_loop_runtime.adaptive_pipeline import AdaptiveTask
@@ -174,6 +183,13 @@ for role in ('select','solve','check','strategy','understand'):
         except RuntimeError as e: assert str(e)=='wire-stop'
         sent=wire.call_args.args[5]
         assert sent == p[role]+(('\\n'+cfg['task_role_prompts']['TSD'][role]) if role in ('select','solve','check') else '')
+for idx,ex in enumerate(EXAMPLES):
+    test_task=StrategyTask(rr,root/('route_'+str(idx)),cfg,p,None,root/'probe.log')
+    plan=decode(example('json',ex),'adaptive_strategy_evidence','json_examples',decode_with_audit)[0]
+    calls=[]
+    with patch.object(test_task,'call',return_value=plan), patch.object(test_task,'structure',side_effect=lambda *a: calls.append('understand') or 'structure_ref'), patch.object(test_task,'select',side_effect=lambda *a: calls.append('select') or {'ok':True}):
+        test_task.decide('r00_initial',{})
+    assert calls==ex[0] and test_task.state['strategy_plan']['roles']==ex[0]+['solve','check']
 assert 'task_type' not in t.row and 'dataset_name' not in t.row
 assert ('Use th for clear headers' in p['understand']) == (cfg['workflow_revision']['version']=='v22')
 

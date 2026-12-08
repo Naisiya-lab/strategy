@@ -29,9 +29,9 @@
     "tool_loop_runtime/providers.py": "0efcdb51be6d10627fae671b04990f3d1b7738cf675fc0284387347e0870b467",
     "tool_loop_runtime/recovery.py": "677a96518a3dfd8abfcb3bab59b3f3c2f159c82674e416771e21783d24a2cf5c",
     "tool_loop_runtime/request_evidence.py": "ace8d66f65d1a816d95e82a3d53aeedf382c04030b88fb01fcc416a5434ea1c4",
-    "tool_loop_runtime/runner.py": "4894cd345977fce2f1291e34a311c2e808860be2659f2da93efeab3bb0c4163f",
+    "tool_loop_runtime/runner.py": "edce500b10d30c924f558f6bb0c391cb1d4213ef3acee3334320c7f655103814",
     "tool_loop_runtime/simple_workflow.py": "585426a4c89dbb0863d39de94608cb26fea2c95c5cc7f9ee67575e006ce5b49a",
-    "tool_loop_runtime/stages.py": "cc055bc72a4bebba2c8d3a856acda0242941f262bf0f80db3f9b3118e22e7427",
+    "tool_loop_runtime/stages.py": "6c9d77babc0ee2ad4d14e4c9cda4f47bc6e00f78b2ae223eaf198ea67f06a629",
     "tool_loop_runtime/strategy_controller.py": "c72d333ae008a536b52f6380d0b54673a6381e222cdc8cb997f24f9fd082bb2c",
     "tool_loop_runtime/strategy_guards.py": "18d414b6daa37c8fd9bda65440f33afbb7e1cb6afea0f46ec5dec26cd85e3b06",
     "tool_loop_runtime/strategy_interface.py": "38d8a9a03072ebf1f19980e9e18596c73dff9d95304fdd34bfdff9ff84b1d5b3",
@@ -125,7 +125,8 @@
     "agent_circle.py": "2a8b59ce53589618b50d5ba9a127fba73591c77441e08bffca96ccd61c1f281a",
     "strategy.py": "0bdbaf510ce3fcee11a4a17d3c9383a5dcf136f9e172c466763ffce7f3313bb4",
     "experiment.json": "a33e7299accbd6298c49a64c71857b476c7a0956335d196ffaa31acfe3de736c",
-    "tool_loop_runtime/tabflash_formats.py": "6d1049945c26fe86b15beb2e5c2f007173a3d3640d84f5dd206d6a5e8458e2d8"
+    "tool_loop_runtime/tabflash_formats.py": "60be74ef373836f7fef71e9676837fadab4dcb951ed0c9a606506acd218e40a8",
+    "tool_loop_runtime/prompts/adaptive/tabflash_strategy_json_examples.txt": "1567d7d728d2ec4458ad557dbd3c6365954f8cdfa5fe9d67fbabcf481114d6ea"
   },
   "v22": {
     "tool_loop_runtime/adaptive_evidence.py": "e7cbada815a378772d2569482c5f0abbc8c4434cd4f350a526dd873e569b4334",
@@ -157,9 +158,9 @@
     "tool_loop_runtime/providers.py": "0efcdb51be6d10627fae671b04990f3d1b7738cf675fc0284387347e0870b467",
     "tool_loop_runtime/recovery.py": "677a96518a3dfd8abfcb3bab59b3f3c2f159c82674e416771e21783d24a2cf5c",
     "tool_loop_runtime/request_evidence.py": "ace8d66f65d1a816d95e82a3d53aeedf382c04030b88fb01fcc416a5434ea1c4",
-    "tool_loop_runtime/runner.py": "4894cd345977fce2f1291e34a311c2e808860be2659f2da93efeab3bb0c4163f",
+    "tool_loop_runtime/runner.py": "edce500b10d30c924f558f6bb0c391cb1d4213ef3acee3334320c7f655103814",
     "tool_loop_runtime/simple_workflow.py": "585426a4c89dbb0863d39de94608cb26fea2c95c5cc7f9ee67575e006ce5b49a",
-    "tool_loop_runtime/stages.py": "cc055bc72a4bebba2c8d3a856acda0242941f262bf0f80db3f9b3118e22e7427",
+    "tool_loop_runtime/stages.py": "6c9d77babc0ee2ad4d14e4c9cda4f47bc6e00f78b2ae223eaf198ea67f06a629",
     "tool_loop_runtime/strategy_controller.py": "c72d333ae008a536b52f6380d0b54673a6381e222cdc8cb997f24f9fd082bb2c",
     "tool_loop_runtime/strategy_guards.py": "18d414b6daa37c8fd9bda65440f33afbb7e1cb6afea0f46ec5dec26cd85e3b06",
     "tool_loop_runtime/strategy_interface.py": "38d8a9a03072ebf1f19980e9e18596c73dff9d95304fdd34bfdff9ff84b1d5b3",
@@ -253,6 +254,7 @@
     "agent_circle.py": "2a8b59ce53589618b50d5ba9a127fba73591c77441e08bffca96ccd61c1f281a",
     "strategy.py": "0bdbaf510ce3fcee11a4a17d3c9383a5dcf136f9e172c466763ffce7f3313bb4",
     "experiment.json": "89d30e09f10217e1887de6f54de22c54bdb74dbb0d7cf5ac215f9a2df0985f8e",
-    "tool_loop_runtime/tabflash_formats.py": "6d1049945c26fe86b15beb2e5c2f007173a3d3640d84f5dd206d6a5e8458e2d8"
+    "tool_loop_runtime/tabflash_formats.py": "60be74ef373836f7fef71e9676837fadab4dcb951ed0c9a606506acd218e40a8",
+    "tool_loop_runtime/prompts/adaptive/tabflash_strategy_json_examples.txt": "1567d7d728d2ec4458ad557dbd3c6365954f8cdfa5fe9d67fbabcf481114d6ea"
   }
 }

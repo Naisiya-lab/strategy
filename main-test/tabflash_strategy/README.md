@@ -107,3 +107,13 @@ python launch.py --version both --run smoke48_r3 --limit 48
 ```
 
 可用 `--v20-gpus 0 --v22-gpus 2,3` 改分配。仅比较策略输出格式时，用新的 run 名追加 `--plan-format json`。默认组和 JSON 组都使用任务提示及逐目标核查。保留旧 run，报告仍手动生成。
+
+### R4 双版本小样本测试
+
+默认策略接口为 `json_examples`，使用四组路由回放中 JSON 有示例组的原始提示和重试指令。原 R3 标签配置仍可显式指定 `--plan-format tagged`，原无示例 JSON 模式可指定 `--plan-format json`。求解、逐目标核查和学习流程沿用 R3。
+
+```bash
+python launch.py --version both --run smoke48_r4 --limit 48
+```
+
+默认 v20 使用 GPU 0、1，v22 使用 GPU 2、3。使用新运行名以保留 R3，重复同一命令可续跑。比较时分别记录路由成功、实际角色执行、证据进入求解、核查及最终答案。

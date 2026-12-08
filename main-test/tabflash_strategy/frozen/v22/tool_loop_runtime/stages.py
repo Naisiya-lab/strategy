@@ -115,6 +115,11 @@ def payload(role, row, context, cfg, prompt, attach_image=None, interface=None):
 
 
 def _format_request(body, role, prompt, previous_text, errors, original_task=None, plan_mode=None):
+    if plan_mode == 'json_examples' and role == 'adaptive_strategy_evidence':
+        repair = dict(instruction='Return the complete strategy plan in the assigned format. The original task is for solve. Preserve any valid decisions.',
+                      previous_output=previous_text, interface_error='; '.join(errors))
+        return dict(body, messages=[dict(body['messages'][0], content=prompt), body['messages'][1],
+                                    dict(role='user', content=json.dumps(repair, ensure_ascii=False))])
     if not previous_text.strip():
         # Nothing exists to repair. Reuse the grounded request within the same
         # retry allowance; fit_request still checks context/image budgets.
@@ -312,7 +317,7 @@ def invoke(role, stage, row, context, cfg, prompt, client, sample_dir, log_path,
             if cfg.get('tabflash_plan_format'):
                 from .tabflash_formats import decode
                 prior_text = None
-                if interface == 'adaptive_strategy_evidence' and record.get('parent_attempt_id'):
+                if cfg['tabflash_plan_format'] == 'tagged' and interface == 'adaptive_strategy_evidence' and record.get('parent_attempt_id'):
                     prior_path = sample_dir / 'attempts' / (stage + '_' + record['parent_attempt_id'] + '.json')
                     prior_text = response_text(transport.read_json(prior_path)['raw_response']['choices'][0]['message'])
                 output, representation_repairs = decode(text, interface, cfg['tabflash_plan_format'], decode_with_audit, prior_text)
