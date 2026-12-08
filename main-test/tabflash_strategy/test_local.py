@@ -190,6 +190,11 @@ for idx,ex in enumerate(EXAMPLES):
     with patch.object(test_task,'call',return_value=plan), patch.object(test_task,'structure',side_effect=lambda *a: calls.append('understand') or 'structure_ref'), patch.object(test_task,'select',side_effect=lambda *a: calls.append('select') or {'ok':True}):
         test_task.decide('r00_initial',{})
     assert calls==ex[0] and test_task.state['strategy_plan']['roles']==ex[0]+['solve','check']
+assert p['select'].startswith('Your job is to choose the subtable the solver needs')
+assert ('identify the relevant extent using the original image' in p['select']) == (cfg['workflow_revision']['version']=='v22')
+case=json.loads(next(line for line in p['select'].splitlines() if line.startswith('{"evidence_mode":"structured_region"')))
+selected=decode_with_audit(json.dumps(case),'adaptive_select_explicit')[0]
+assert len(selected['regions'])==3 and [r['rows'] for r in selected['regions']]==[[1,1],[4,4],[9,9]]
 assert 'task_type' not in t.row and 'dataset_name' not in t.row
 assert ('Use th for clear headers' in p['understand']) == (cfg['workflow_revision']['version']=='v22')
 
