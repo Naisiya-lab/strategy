@@ -38,12 +38,20 @@ def run(args,phase):
         print(f'{phase}: {len(rows)} frozen requests prepared at {root}',flush=True)
         return 0
     from gateway import Pool,serve
-    pool=Pool(args.gpus,provider,home/'_logs'/phase)
-    try:
-        server=serve(pool,args.port)
-        try: code=runner.run(cfg,name,source,len(rows))
-        finally:server.shutdown();server.server_close()
-    finally:pool.close()
+    from gpu_slots import Router, use_gpu_slots
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        pools=[]
+        for gpu in args.gpus:
+            pool=Pool([gpu],provider,home/'_logs'/phase)
+            stack.callback(pool.close)
+            pools.append(pool)
+        server=serve(Router(pools),args.port)
+        stack.callback(server.server_close)
+        stack.callback(server.shutdown)
+        stack.enter_context(use_gpu_slots(runner,transport,args.gpus))
+        print(f'GPU sample slots: {args.gpus}; one sample per GPU; shared v26 batch size 10',flush=True)
+        code=runner.run(cfg,name,source,len(rows))
     if phase=='smoke':
         errors=smoke_errors(rows,runner.run_root(name))
         if errors:
