@@ -22,6 +22,9 @@ def run(args,phase):
     provider=dict(model_path=str(args.model_path.resolve()),source_path=str(args.source_path.resolve()),seed=42,
                   max_dynamic_patch=12,drop_rate=0.3,drop_method='bottomk',q_cond_off=False,prune_norm_layer_idx=-1,
                   multi_image='ordered_patch_concat_global_pruning_v1',tools='schema_to_json_action_v1')
+    if args.fallback:
+        from tabflash_fallback import REVISION
+        cfg['tabflash_fallback_revision']=REVISION
     cfg['local_provider']=provider
     manifest=HERE/(phase+'.json');rows=json.loads(manifest.read_bytes())
     home=Path(os.environ['AGENT_CIRCLE_RUNS']);home.mkdir(parents=True,exist_ok=True)
@@ -32,7 +35,7 @@ def run(args,phase):
     if source.exists():
         if transport.read_json(source)!=rows:raise ValueError('Frozen inputs changed, choose another output root')
     else:transport.save_json(source,rows)
-    name='tabflash_v26_'+phase
+    name=('tabflash_v26_fallback_' if args.fallback else 'tabflash_v26_')+phase
     if args.check_only:
         root,_,_=runner.prepare(cfg,name,source,len(rows))
         print(f'{phase}: {len(rows)} frozen requests prepared at {root}',flush=True)
@@ -41,9 +44,12 @@ def run(args,phase):
     from gpu_slots import Router, use_gpu_slots
     from contextlib import ExitStack
     with ExitStack() as stack:
+        if args.fallback:
+            from tabflash_fallback import enabled
+            stack.enter_context(enabled())
         pools=[]
         for gpu in args.gpus:
-            pool=Pool([gpu],provider,home/'_logs'/phase)
+            pool=Pool([gpu],provider,home/'_logs'/(name if args.fallback else phase))
             stack.callback(pool.close)
             pools.append(pool)
         server=serve(Router(pools),args.port)
@@ -66,6 +72,7 @@ def main():
     for k in ('data_root','source_path','model_path'):
         p.add_argument('--'+k.replace('_','-'),type=Path,default=Path(getattr(defaults,k)))
     p.add_argument('--out',type=Path,default=HERE.parent/'runs/native_v26')
+    p.add_argument('--fallback',action='store_true',help='TabFlash only: recover string control characters and retain eligible unchecked answers')
     p.add_argument('--check-only',action='store_true')
     args=p.parse_args();os.environ['AGENT_CIRCLE_RUNS']=str(args.out.resolve())
     for phase in (('smoke','evaluation') if args.phase=='both' else (args.phase,)):
