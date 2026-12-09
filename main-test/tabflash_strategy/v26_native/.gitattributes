@@ -1,0 +1,3 @@
+runtime/** -text
+smoke.json -text
+evaluation.json -text

@@ -1,0 +1,196 @@
+{
+  "stream": true,
+  "report_every_samples": 100,
+  "report_detail_limit": 100,
+  "timeout_seconds": 300,
+  "transport_retries": 4,
+  "max_tokens": {
+    "understand": 8192,
+    "select": 4096,
+    "solve": 4096,
+    "check": 4096,
+    "strategy": 4096
+  },
+  "retry_base_seconds": 5,
+  "retry_max_seconds": 60,
+  "cooldown_failure_threshold": 3,
+  "cooldown_seconds": 30,
+  "cooldown_max_seconds": 120,
+  "outage_timeout_seconds": 900,
+  "request_deadline_seconds": 1200,
+  "loop": {
+    "max_rework_rounds": 1,
+    "extraction": "rectangle_merge_closure",
+    "coordinate_base": 1
+  },
+  "communication": {
+    "version": "adaptive_selection_first_v3",
+    "format_retries": 2
+  },
+  "network": {
+    "proxy_mode": "direct"
+  },
+  "tools": {
+    "execution_retries": 2,
+    "input_retries": 2,
+    "position_batch_size": 64
+  },
+  "context_budget_adaptation": true,
+  "evidence": {
+    "enabled": true
+  },
+  "strategy": {
+    "enabled": false
+  },
+  "agent_limits": {
+    "tool_calls": 5,
+    "image_requests": 5
+  },
+  "concurrency": {
+    "enabled": true,
+    "initial": 10,
+    "maximum": 10,
+    "cooldown_seconds": 30,
+    "recovery_seconds": 60
+  },
+  "execution_architecture": "selection_first",
+  "adaptive": {
+    "max_model_calls": 28,
+    "reserved_check_calls": 3,
+    "max_auxiliary_requests": 6,
+    "max_tool_calls": 16,
+    "max_context_bytes": 100000,
+    "native_tools": true,
+    "max_tool_calls_per_turn": 8,
+    "empty_length_max_tokens": 8192,
+    "evidence_progress_guard": true,
+    "solver_progress_guard": true,
+    "independent_structure_review": false
+  },
+  "context": {
+    "max_text_utf8_bytes": {
+      "understand": 100000,
+      "select": 100000,
+      "solve": 100000,
+      "check": 100000,
+      "strategy": 100000
+    }
+  },
+  "online_strategy": {
+    "enabled": false
+  },
+  "domain_scheduling": false,
+  "strategy_controller": {
+    "enabled": true,
+    "interface_version": 2,
+    "max_decisions": 1,
+    "planned_supplements": true,
+    "simple_workflow": true,
+    "explicit_workflow": true,
+    "routing_mode": "dynamic",
+    "maintain": true,
+    "compact_maintenance": true,
+    "memory": [],
+    "batch_learning": {
+      "enabled": true,
+      "size": 10
+    },
+    "memory_quarantine": [],
+    "evidence_contract": true,
+    "indexed_structure": true,
+    "durable_memory": true,
+    "trajectory_memory": true
+  },
+  "models": {
+    "understand": "qwen3.7-flash",
+    "select": "qwen3.7-flash",
+    "solve": "qwen3.7-flash",
+    "check": "qwen3.7-flash",
+    "strategy": "qwen3.7-flash"
+  },
+  "role_apis": {
+    "understand": {
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "key_env": "DASHSCOPE_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "enable_thinking": true
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "select": {
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "key_env": "DASHSCOPE_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "enable_thinking": true
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "solve": {
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "key_env": "DASHSCOPE_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "enable_thinking": true
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "check": {
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "key_env": "DASHSCOPE_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "enable_thinking": true
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    },
+    "strategy": {
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "key_env": "DASHSCOPE_API_KEY",
+      "require_key": true,
+      "request_options": {
+        "enable_thinking": true
+      },
+      "model_revision": "",
+      "output_limit_parameter": "max_tokens"
+    }
+  },
+  "experiment": {
+    "homogeneous": true,
+    "route": "B",
+    "profile": "qwen3.7-flash",
+    "nominal_size_b": null,
+    "model_revision": "",
+    "image_policy": "No client resize or image alteration; provider preprocessing still differs.",
+    "mode": "circle"
+  },
+  "selector_input": "image_and_html",
+  "prompt_overrides": {
+    "understand": "tool_loop_runtime/prompts/01_understand_nocolor.txt",
+    "select": "tool_loop_runtime/prompts/02_select_vision.txt"
+  },
+  "workflow_revision": {
+    "version": "v26",
+    "scope": "RSI attribution and trajectory memory, v20 default execution instructions, MCD role hints and RCE checker indexing instruction"
+  },
+  "paired_supplement": {
+    "arm": "v26",
+    "initial_library_entries": 0,
+    "initial_memory": "empty"
+  },
+  "task_role_prompts": {
+    "MCD": {
+      "select": "保留全表及单元格边界，覆盖表头和表体。",
+      "solve": "列出每个合并区域在原表中的左上角和右下角。",
+      "check": "核对区域边界与两个端点，检查遗漏和多报。"
+    },
+    "RCE": {
+      "check": "若要改动行列定位，先用原题给定的编号规则或原表中的表头、首行、首列定位；没有依据时，不改候选的编号解释。"
+    }
+  }
+}

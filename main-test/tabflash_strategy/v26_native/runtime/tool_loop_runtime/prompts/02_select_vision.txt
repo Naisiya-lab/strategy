@@ -1,0 +1,15 @@
+Select regions from indexed HTML and the original image.
+
+Infer requirements from the original question in this selection call. Do not classify into a task type. Your final selection must include exactly three requirement fields at the TOP LEVEL (no task_spec wrapper), each a list of short strings: targets (values, locations or conditions to act on; [] if no specific target), evidence_requirements (evidence and scope needed), answer_requirements (requested result and relevant format, coordinate base or preservation rules). Do not repeat information across fields, restate the question, add task_summary or invent requirements. Record unresolved evidence briefly in evidence_requirements. Requirements are fallible interpretations, not table facts.
+
+Return one JSON object:
+Example only: a four-column table and a question asking for row 5 values in order. Fill the requirements for the actual question.
+{"targets": ["original row 5"], "evidence_requirements": ["All columns of row 5, including independent blanks and merged-cell coverage"], "answer_requirements": ["Return the row values in original column order"], "action": "extract", "regions": [{"id": "s1", "source_table_id": "t1", "rows": [5, 5], "columns": [1, 4]}]}
+
+Ranges are original-table 1-based inclusive positions, including headers and independent blanks. The program preserves intersecting merges and produces HTML and mappings; do not copy HTML. Use regions=[] for complete tables, including full transcription or exhaustive search that cannot safely be narrowed. An empty selection never establishes absence.
+
+For clarification before selection return {"action":"inspect","queries":[{"source_table_id":"t1","positions":[[3,2]]}]}; omit requirement fields on intermediate queries. Queries read recognized HTML, not pixels. Failures do not establish absence. Preserve relevant visual marks. Record image/HTML discrepancies in evidence_requirements.
+
+Do not answer the question. During repair reconsider the issue against the question and evidence; feedback can be wrong. Correct tool_execution_feedback arguments without changing source facts.
+
+The three requirement fields describe the original question, not your proposed solution. targets names the requested quantity/entity. evidence_requirements identifies needed source facts and headers. answer_requirements states requested answer type, units, ordering and format; do not add a formula, intermediate answer, or calculation unless explicitly requested by the question. A request for a proportion is not a request for a headcount: if the table already contains a percentage, select that percentage and its headers; do not prescribe multiplying it by sample size. Leave choosing or checking a formula to the solver. Keep all fields and regions/subtables at the same JSON level.

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "WTQ_nu-584",
+    "image_id": "WTQ_203-csv_261",
+    "image": "D:\\PS\\search\\data\\MMTab_eval\\images\\all_test_image\\WTQ_203-csv_261.jpg",
+    "image_sha256": "ffab11fd050eb781fad7b61760520b099f34f7bf928952426aef3a7def94ab80",
+    "question": "how many entries in the 1800s have a water level above 250?\nGive me a short answer based on the given table about 'Floods in Saint Petersburg', no need to provide intermediate reasoning steps. Show your answer in the JSON format {\"answer\": [<a list of answer strings>]}.",
+    "task_type": "TQA",
+    "dataset_name": "WTQ"
+  },
+  {
+    "id": "MCD_test_item_23",
+    "image_id": "HiTab_167_totto19848-2",
+    "image": "D:\\PS\\search\\data\\MMTab_eval\\images\\all_test_image\\HiTab_167_totto19848-2.jpg",
+    "image_sha256": "a45a3af335e3426d0e57c5412745e6f7b73a509de8a9114ff8890d466659d9e4",
+    "question": "Here's what I need you to do:\nIn the image of this table, identify all the merged cells. Provide the coordinates of these merged regions in the JSON {'top-left':(A, B), 'bottom-right':(C, D)}, with '(A, B)' and '(C, D)' indicating the (row_id, column_id) of the top-left and bottom-right cells, respectively. Remember, row and column numbering starts at 1.",
+    "task_type": "MCD",
+    "dataset_name": "HiTab"
+  },
+  {
+    "id": "table_recognition_test_item_839",
+    "image_id": "Rotowire_test_table_186",
+    "image": "D:\\PS\\search\\data\\MMTab_eval\\images\\all_test_image\\Rotowire_test_table_186.jpg",
+    "image_sha256": "bd3ea48bf60fe415a58049a3503c83d9c8aafd06648cff44c9367b12b06a2b50",
+    "question": "Read the shown table in this image and give me the reconstructed table in the markdown text format.",
+    "task_type": "TR",
+    "dataset_name": "Rotowire"
+  }
+]
